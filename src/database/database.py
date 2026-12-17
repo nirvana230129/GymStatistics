@@ -95,6 +95,11 @@ class Database:
         if needs_session_migration:
             self._migrate_to_sessions_and_sets()
 
+        # Drop unread legacy table left from early prototypes.
+        if self._table_exists('WorkoutSessions'):
+            self._cursor.execute('DROP TABLE IF EXISTS WorkoutSessions;')
+            self.commit()
+
     def _migrate_legacy_exercises_types(self) -> None:
         exercises = self._exercises_table.get_all_data()
         schedule = self._schedule_table.get_all_data() if self._table_exists('Schedule') else []
@@ -489,7 +494,7 @@ class Database:
         if units is None:
             units = 'kph' if exercise_type == CARDIO else 'kg'
 
-        position = self._workouts_table.count_sets(schedule_id)
+        position = self._workouts_table.next_position(schedule_id)
         set_record = SetRecord(
             schedule_id=schedule_id,
             position=position,
@@ -630,6 +635,45 @@ class Database:
         if last is None:
             raise ValueError(f'No sets for "{exercise_name}" in this session')
         self._workouts_table.delete_set(last[0])
+        if self._workouts_table.count_sets(schedule[0]) == 0:
+            self._schedule_table.delete_by_id(schedule[0])
+        self.commit()
+
+    def get_set(self, set_id: int) -> tuple | None:
+        return self._workouts_table.get_set(set_id)
+
+    def update_set_by_id(
+        self,
+        set_id: int,
+        weight: float = None,
+        repetitions: int = None,
+        time: int = None,
+        speed: float = None,
+        units: str = None,
+        feeling: int = None,
+    ) -> None:
+        row = self._workouts_table.get_set(set_id)
+        if row is None:
+            raise ValueError('Подход не найден')
+        self._workouts_table.update_set(
+            set_id,
+            weight=weight,
+            repetitions=repetitions,
+            time=time,
+            speed=speed,
+            units=units if units is not None else row[8],
+            feeling=feeling,
+        )
+        self.commit()
+
+    def delete_set_by_id(self, set_id: int) -> None:
+        row = self._workouts_table.get_set(set_id)
+        if row is None:
+            raise ValueError('Подход не найден')
+        schedule_id = row[1]
+        self._workouts_table.delete_set(set_id)
+        if self._workouts_table.count_sets(schedule_id) == 0:
+            self._schedule_table.delete_by_id(schedule_id)
         self.commit()
 
     def get_sets_for_exercise(
@@ -744,26 +788,6 @@ class Database:
     def get_all_sessions(self) -> list[tuple]:
         return self._sessions_table.get_all_data()
 
-    def print_all_data(self) -> None:
-        border = '=' * 80
-        sep = '-' * 60
-        for i in (
-            border,
-            self.get_all_exercises(),
-            self.get_columns(),
-            sep,
-            self.get_all_sessions(),
-            self.get_columns(),
-            sep,
-            self.get_all_schedule(),
-            self.get_columns(),
-            sep,
-            self.get_all_workouts(),
-            self.get_columns(),
-            border,
-        ):
-            print(i)
-
     def plot_weights(self, exercise_name: str, metric: str = 'last') -> None:
         exercise = self._exercises_table.get_exercise(exercise_name, may_be_alias=True)
         if exercise is None:
@@ -875,6 +899,46 @@ class Database:
             (exercise_id,),
         )
         return [row[0] for row in self._cursor.fetchall()]
+
+    def session_log(self, workout_date: date) -> list[dict]:
+        """
+        Exercises of a day with their sets, in workout order.
+        """
+        self._cursor.execute("""--sql
+            SELECT E.id, E.name, E.alias, S.order_number,
+                   W.id, W.position, W.weight, W.repetitions, W.time, W.speed, W.units, W.feeling
+            FROM Sessions Sess
+            JOIN Schedule S ON Sess.id = S.session_id
+            JOIN Exercises E ON S.exercise_id = E.id
+            LEFT JOIN Workouts W ON S.id = W.schedule_id
+            WHERE Sess.date = ?
+            ORDER BY S.order_number, W.position;
+        """, (workout_date,))
+        grouped: dict[int, dict] = {}
+        order: list[int] = []
+        for row in self._cursor.fetchall():
+            exercise_id = row[0]
+            if exercise_id not in grouped:
+                grouped[exercise_id] = {
+                    'exercise_id': exercise_id,
+                    'name': row[1],
+                    'alias': row[2],
+                    'order': row[3],
+                    'sets': [],
+                }
+                order.append(exercise_id)
+            if row[4] is not None:
+                grouped[exercise_id]['sets'].append({
+                    'id': row[4],
+                    'position': row[5],
+                    'weight': row[6],
+                    'repetitions': row[7],
+                    'time': row[8],
+                    'speed': row[9],
+                    'units': row[10],
+                    'feeling': row[11],
+                })
+        return [grouped[exercise_id] for exercise_id in order]
 
     def get_workouts_by_date(self, workout_date: date) -> list[tuple]:
         self._cursor.execute("""--sql

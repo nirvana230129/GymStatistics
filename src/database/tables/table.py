@@ -56,9 +56,3 @@ class Table(ABC):
         """
         self._cursor.execute(f'SELECT * FROM {self.table_name};')
         return self._cursor.fetchall()
-
-    def print_all_data(self) -> None:
-        """
-        Print all rows of the table.
-        """
-        print(self.get_all_data(), end='\n\n')

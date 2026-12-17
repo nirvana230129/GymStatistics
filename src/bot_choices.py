@@ -1,0 +1,127 @@
+"""Pure helpers for bot prompts, quick choices and error texts."""
+
+import sqlite3
+
+WEIGHT_OFFSETS = (-5, -2.5, 0, 2.5, 5)
+REP_OFFSETS = (-4, -2, 0, 2, 4)
+DEFAULT_REPS = 10
+
+
+def fmt_num(value) -> str:
+    number = float(value)
+    if number == int(number):
+        return str(int(number))
+    return f'{number:g}'
+
+
+def weight_options(base: float | None) -> list[float]:
+    if base is None:
+        return []
+    values: list[float] = []
+    for offset in WEIGHT_OFFSETS:
+        value = round(float(base) + offset, 2)
+        if value < 0:
+            value = 0.0
+        if value not in values:
+            values.append(value)
+    return values
+
+
+def rep_options(base: int | None) -> list[int]:
+    center = DEFAULT_REPS if base is None else int(base)
+    values: list[int] = []
+    for offset in REP_OFFSETS:
+        value = center + offset
+        if value >= 1 and value not in values:
+            values.append(value)
+    return values
+
+
+def time_options(base: int | None) -> list[int]:
+    center = 180 if base is None else int(base)
+    values: list[int] = []
+    for offset in (-120, -60, 0, 60, 120):
+        value = center + offset
+        if value >= 30 and value not in values:
+            values.append(value)
+    return values
+
+
+def speed_options(base: float | None) -> list[float]:
+    center = 8.0 if base is None else float(base)
+    values: list[float] = []
+    for offset in (-1, -0.5, 0, 0.5, 1):
+        value = round(center + offset, 2)
+        if value >= 0.5 and value not in values:
+            values.append(value)
+    return values
+
+
+def setting_value_options(current=None) -> list[int]:
+    if current is None:
+        return list(range(1, 9))
+    center = int(float(current))
+    values = []
+    for value in range(center - 2, center + 3):
+        if value >= 0 and value not in values:
+            values.append(value)
+    return values
+
+
+def reference_metrics(
+    current_last: dict | None,
+    suggestion: dict | None,
+    previous_last: dict | None,
+    weight_override: float | None = None,
+) -> dict:
+    """
+    Build the next-set draft.
+
+    The current session wins over the previous one. A weight override replaces
+    only the weight, so repetitions stay filled.
+    """
+    base: dict = {}
+    for source in (previous_last, suggestion, current_last):
+        if not source:
+            continue
+        for key in ('weight', 'repetitions', 'time', 'speed', 'units', 'feeling'):
+            if source.get(key) is not None:
+                base[key] = source[key]
+    if weight_override is not None:
+        base['weight'] = weight_override
+    if base.get('weight') is not None and base.get('repetitions') is None:
+        base['repetitions'] = DEFAULT_REPS
+    return base
+
+
+def validate_strength(weight: float, repetitions: int) -> str | None:
+    if weight < 0:
+        return 'Вес не может быть отрицательным.'
+    if repetitions <= 0:
+        return 'Повторения должны быть больше нуля.'
+    return None
+
+
+def validate_cardio(time_val: int, speed: float) -> str | None:
+    if time_val <= 0:
+        return 'Время должно быть больше нуля.'
+    if speed <= 0:
+        return 'Скорость должна быть больше нуля.'
+    return None
+
+
+def humanize_error(exc: Exception) -> str:
+    if isinstance(exc, ValueError):
+        return str(exc)
+    if isinstance(exc, sqlite3.IntegrityError):
+        message = str(exc).lower()
+        if 'unique' in message and 'alias' in message:
+            return 'Такой псевдоним уже занят.'
+        if 'unique' in message and ('name' in message or 'exercises.name' in message):
+            return 'Упражнение с таким именем уже есть.'
+        if 'unique' in message and ('session_id' in message or 'exercise_id' in message):
+            return 'Это упражнение уже есть в сегодняшней тренировке.'
+        if 'unique' in message:
+            return 'Такая запись уже есть.'
+        return 'Не удалось сохранить. Проверь введённые данные.'
+    return 'Не удалось сохранить. Попробуй ещё раз.'

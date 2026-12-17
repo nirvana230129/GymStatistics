@@ -1,14 +1,20 @@
 """
 Telegram bot for logging gym sets between approaches.
+
+The logging wizard edits one message and removes the number the user just sent,
+so the chat does not grow on every step.
 """
 
 from __future__ import annotations
 
 import logging
 import os
+from datetime import date
 from pathlib import Path
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram.constants import ParseMode
+from telegram.error import BadRequest
 from telegram.ext import (
     Application,
     CallbackQueryHandler,
@@ -19,9 +25,21 @@ from telegram.ext import (
     filters,
 )
 
+from bot_choices import (
+    fmt_num,
+    humanize_error,
+    reference_metrics,
+    rep_options,
+    setting_value_options,
+    speed_options,
+    time_options,
+    validate_cardio,
+    validate_strength,
+    weight_options,
+)
 from database.database import Database
-from database.suggestion import adjust_weight
-from database.tables.exercises import STRENGTH, CARDIO, NORMAL
+from database.tables.exercises import CARDIO, NORMAL, STRENGTH
+from machine_settings import dump_settings, format_settings, parse_settings
 
 logging.basicConfig(
     format='%(asctime)s - %(name)s - %(levelname)s - %(message)s',
@@ -35,24 +53,25 @@ logger = logging.getLogger(__name__)
     SET_WEIGHT,
     SET_REPS,
     SET_FEELING,
-    EDIT_SETTINGS,
+    SETTINGS,
+    SETTING_NAME,
+    SETTING_VALUE,
+    HISTORY,
     NEW_NAME,
     NEW_ALIAS,
     NEW_TYPE,
     NEW_WEIGHT_TYPE,
     NEW_STEP,
     NEW_SETTINGS,
-) = range(12)
+) = range(15)
+
+ACCEPT_DEFAULT = frozenset({'', 'ok', 'да', '+'})
+HTML = ParseMode.HTML
 
 
 def _allowed_user_ids() -> set[int]:
     raw = os.environ.get('TELEGRAM_ALLOWED_USER_ID', '')
-    ids: set[int] = set()
-    for part in raw.split(','):
-        part = part.strip()
-        if part:
-            ids.add(int(part))
-    return ids
+    return {int(part) for part in raw.split(',') if part.strip()}
 
 
 def _db_path() -> str:
@@ -68,97 +87,223 @@ def get_db(context: ContextTypes.DEFAULT_TYPE) -> Database:
     return context.application.bot_data['db']
 
 
-async def ensure_authorized(update: Update) -> bool:
-    allowed = _allowed_user_ids()
-    user = update.effective_user
-    if not allowed or user is None or user.id not in allowed:
-        if update.message:
-            await update.message.reply_text('Доступ запрещён.')
-        elif update.callback_query:
-            await update.callback_query.answer('Доступ запрещён.', show_alert=True)
-        return False
-    return True
+def esc(value) -> str:
+    import html
+    return html.escape(str(value))
 
 
 def exercise_label(row: tuple) -> str:
-    alias = row[2]
-    return alias or row[1]
+    return row[2] or row[1]
+
+
+def set_tuple_to_dict(row: tuple) -> dict:
+    return {
+        'id': row[0],
+        'feeling': row[2],
+        'position': row[3],
+        'weight': row[4],
+        'repetitions': row[5],
+        'time': row[6],
+        'speed': row[7],
+        'units': row[8],
+    }
 
 
 def format_set(row_or_dict) -> str:
     if isinstance(row_or_dict, dict):
-        weight = row_or_dict.get('weight')
-        repetitions = row_or_dict.get('repetitions')
-        time_val = row_or_dict.get('time')
-        speed = row_or_dict.get('speed')
-        units = row_or_dict.get('units') or ''
-        feeling = row_or_dict.get('feeling')
+        data = row_or_dict
     else:
-        # id, schedule_id, feeling, position, weight, repetitions, time, speed, units
-        feeling = row_or_dict[2]
-        weight = row_or_dict[4]
-        repetitions = row_or_dict[5]
-        time_val = row_or_dict[6]
-        speed = row_or_dict[7]
-        units = row_or_dict[8] or ''
-
-    if weight is not None:
-        text = f'{weight} {units} × {repetitions}'
+        data = set_tuple_to_dict(row_or_dict)
+    units = data.get('units') or ''
+    feeling = data.get('feeling')
+    if data.get('weight') is not None:
+        reps = data.get('repetitions')
+        reps_text = reps if reps is not None else '—'
+        text = f"{fmt_num(data['weight'])} {units} × {reps_text}"
     else:
-        text = f'{time_val}с @ {speed} {units}'
+        text = f"{data.get('time')}с @ {fmt_num(data['speed']) if data.get('speed') is not None else '?'} {units}"
     if feeling is not None:
         text += f', ощущение {feeling}'
     return text
+
+
+def option_rows(values, prefix: str) -> list[list[InlineKeyboardButton]]:
+    buttons = [
+        InlineKeyboardButton(fmt_num(value), callback_data=f'{prefix}:{fmt_num(value)}')
+        for value in values
+    ]
+    if not buttons:
+        return []
+    if len(buttons) <= 3:
+        return [buttons]
+    return [buttons[:3], buttons[3:]]
+
+
+def grid(buttons: list[InlineKeyboardButton], width: int = 2) -> list[list[InlineKeyboardButton]]:
+    return [buttons[index:index + width] for index in range(0, len(buttons), width)]
+
+
+async def show(update: Update, context: ContextTypes.DEFAULT_TYPE, text: str, markup=None) -> None:
+    """Edit the current wizard message. Drop the user's number so the chat stays put."""
+    query = update.callback_query
+    if query is not None and query.message is not None:
+        try:
+            await query.edit_message_text(text, reply_markup=markup, parse_mode=HTML)
+        except BadRequest as error:
+            if 'not modified' not in str(error).lower():
+                raise
+        context.user_data['prompt'] = (query.message.chat_id, query.message.message_id)
+        return
+
+    message = update.message
+    if message is not None:
+        try:
+            await message.delete()
+        except BadRequest:
+            pass
+
+    stored = context.user_data.get('prompt')
+    if stored:
+        try:
+            await context.bot.edit_message_text(
+                text,
+                chat_id=stored[0],
+                message_id=stored[1],
+                reply_markup=markup,
+                parse_mode=HTML,
+            )
+            return
+        except BadRequest as error:
+            if 'not modified' in str(error).lower():
+                return
+            logger.info('Prompt edit failed, sending a new message: %s', error)
+
+    sent = await context.bot.send_message(
+        chat_id=update.effective_chat.id,
+        text=text,
+        reply_markup=markup,
+        parse_mode=HTML,
+    )
+    context.user_data['prompt'] = (sent.chat_id, sent.message_id)
+
+
+async def ensure_authorized(update: Update) -> bool:
+    allowed = _allowed_user_ids()
+    user = update.effective_user
+    if not allowed or user is None or user.id not in allowed:
+        if update.callback_query:
+            await update.callback_query.answer('Доступ запрещён.', show_alert=True)
+        elif update.message:
+            await update.message.reply_text('Доступ запрещён.')
+        return False
+    return True
 
 
 def main_keyboard(has_open: bool) -> InlineKeyboardMarkup:
     rows = []
     if has_open:
         rows.append([InlineKeyboardButton('Продолжить тренировку', callback_data='resume')])
-        rows.append([InlineKeyboardButton('Закончить тренировку', callback_data='finish')])
     else:
         rows.append([InlineKeyboardButton('Начать тренировку', callback_data='start_session')])
+    rows.append([InlineKeyboardButton('Записи', callback_data='hist')])
     rows.append([InlineKeyboardButton('Новый тренажёр', callback_data='new_exercise')])
+    if has_open:
+        rows.append([InlineKeyboardButton('Закончить', callback_data='finish')])
     return InlineKeyboardMarkup(rows)
 
 
-def after_set_keyboard(is_strength: bool) -> InlineKeyboardMarkup:
-    rows = [
-        [InlineKeyboardButton('Ещё подход', callback_data='another_set')],
-    ]
-    if is_strength:
-        rows.append([
-            InlineKeyboardButton('След. тяжелее', callback_data='heavier'),
-            InlineKeyboardButton('След. легче', callback_data='lighter'),
-        ])
-    else:
-        rows.append([InlineKeyboardButton('Повторить прошлый интервал', callback_data='repeat_interval')])
-    rows.extend([
-        [InlineKeyboardButton('Следующий тренажёр', callback_data='next_exercise')],
-        [InlineKeyboardButton('Исправить последний', callback_data='fix_last')],
-        [InlineKeyboardButton('Изменить настройки', callback_data='edit_settings')],
-        [InlineKeyboardButton('Закончить', callback_data='finish')],
+def exercises_keyboard(db: Database) -> InlineKeyboardMarkup:
+    rows = list(db.get_all_exercises())
+    rows.sort(key=lambda row: ((row[3] or '\uffff').casefold(), exercise_label(row).casefold()))
+    buttons = []
+    for row in rows:
+        label = exercise_label(row)
+        if row[3]:
+            label = f'{row[3]} · {label}'
+        buttons.append(InlineKeyboardButton(label, callback_data=f'ex:{row[0]}'))
+    keyboard = grid(buttons, 1)
+    keyboard.append([InlineKeyboardButton('Новый тренажёр', callback_data='new_exercise')])
+    keyboard.append([InlineKeyboardButton('Закончить', callback_data='finish')])
+    return InlineKeyboardMarkup(keyboard)
+
+
+def after_set_keyboard(can_repeat: bool) -> InlineKeyboardMarkup:
+    rows = [[InlineKeyboardButton('Ещё подход', callback_data='another_set')]]
+    if can_repeat:
+        rows.append([InlineKeyboardButton('Такой же', callback_data='same')])
+    rows.append([
+        InlineKeyboardButton('Удалить последний', callback_data='dellast'),
+        InlineKeyboardButton('Исправить', callback_data='fix_last'),
+    ])
+    rows.append([InlineKeyboardButton('Другой тренажёр', callback_data='next_exercise')])
+    rows.append([
+        InlineKeyboardButton('Настройки', callback_data='settings'),
+        InlineKeyboardButton('Закончить', callback_data='finish'),
     ])
     return InlineKeyboardMarkup(rows)
 
 
 def feeling_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([[
-        InlineKeyboardButton(str(i), callback_data=f'feel:{i}') for i in range(1, 6)
-    ]])
+        InlineKeyboardButton(str(number), callback_data=f'feel:{number}')
+        for number in range(1, 6)
+    ], [InlineKeyboardButton('Назад', callback_data='back_reps')]])
 
 
-def exercises_keyboard(db: Database) -> InlineKeyboardMarkup:
-    rows = []
-    for row in db.get_all_exercises():
-        rows.append([
-            InlineKeyboardButton(
-                exercise_label(row),
-                callback_data=f'ex:{row[0]}',
-            )
-        ])
-    rows.append([InlineKeyboardButton('Новый тренажёр', callback_data='new_exercise')])
-    rows.append([InlineKeyboardButton('Закончить', callback_data='finish')])
+def current_reference(db: Database, context: ContextTypes.DEFAULT_TYPE, weight_override=None) -> dict:
+    exercise_name = context.user_data['exercise_name']
+    session_id = context.user_data.get('session_id')
+    current_rows = db.get_sets_for_exercise(exercise_name, session_id=session_id)
+    current_last = set_tuple_to_dict(current_rows[-1]) if current_rows else None
+    suggestion = db.get_suggestion(exercise_name, session_id=session_id) or {}
+    previous = db.get_previous_sets(exercise_name, before_session_id=session_id)
+    previous_last = previous[-1] if previous else None
+    draft = reference_metrics(current_last, suggestion, previous_last, weight_override)
+    context.user_data['suggestion'] = draft
+    context.user_data['today_sets'] = [set_tuple_to_dict(row) for row in current_rows]
+    context.user_data['previous_last'] = previous_last
+    return draft
+
+
+def exercise_card(context: ContextTypes.DEFAULT_TYPE, exercise: tuple, ask: str) -> str:
+    label = esc(exercise_label(exercise))
+    lines = [f'<b>{label}</b>']
+    if exercise[2] and exercise[2] != exercise[1]:
+        lines.append(f'<code>{esc(exercise[1])}</code>')
+
+    settings = format_settings(exercise[6])
+    if settings:
+        lines.extend(['', '<b>Настройки</b>', esc(settings)])
+
+    today = context.user_data.get('today_sets') or []
+    if today:
+        lines.extend(['', '<b>Сегодня</b>'])
+        for index, item in enumerate(today, 1):
+            lines.append(f'{index}. {esc(format_set(item))}')
+    previous = context.user_data.get('previous_last')
+    if previous:
+        lines.extend(['', f'<b>Прошлый раз:</b> {esc(format_set(previous))}'])
+
+    lines.extend(['', ask])
+    return '\n'.join(lines)
+
+
+def weight_markup(draft: dict, is_strength: bool) -> InlineKeyboardMarkup:
+    if is_strength:
+        rows = option_rows(weight_options(draft.get('weight')), 'w')
+    else:
+        rows = option_rows(time_options(draft.get('time')), 't')
+    rows.append([InlineKeyboardButton('Настройки', callback_data='settings')])
+    rows.append([InlineKeyboardButton('Назад', callback_data='back_after')])
+    return InlineKeyboardMarkup(rows)
+
+
+def reps_markup(draft: dict, is_strength: bool) -> InlineKeyboardMarkup:
+    if is_strength:
+        rows = option_rows(rep_options(draft.get('repetitions')), 'r')
+    else:
+        rows = option_rows(speed_options(draft.get('speed')), 's')
+    rows.append([InlineKeyboardButton('Назад', callback_data='back_weight')])
     return InlineKeyboardMarkup(rows)
 
 
@@ -167,271 +312,360 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
         return ConversationHandler.END
     db = get_db(context)
     open_session = db.get_open_session()
-    text = 'GymStatistics бот.\nОщущения: 1 — тяжело, 3 — в самый раз, 5 — легко.'
+    text = (
+        '<b>GymStatistics</b>\n'
+        'Ощущения: 1 — тяжело, 3 — в самый раз, 5 — легко.'
+    )
     if open_session:
-        text += f'\nОткрыта тренировка на {open_session[1]}.'
-    await update.message.reply_text(text, reply_markup=main_keyboard(open_session is not None))
+        text += f'\n\nОткрыта тренировка <code>{esc(open_session[1])}</code>.'
+    await show(update, context, text, main_keyboard(open_session is not None))
     return MENU
 
 
 async def menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     if not await ensure_authorized(update):
         return ConversationHandler.END
-
     query = update.callback_query
     await query.answer()
-    db = get_db(context)
     data = query.data
+    db = get_db(context)
 
     if data == 'start_session':
         session = db.open_session()
         context.user_data['session_id'] = session[0]
-        await query.edit_message_text(
-            f'Тренировка {session[1]} открыта. Выбери тренажёр:',
-            reply_markup=exercises_keyboard(db),
+        context.user_data['editing_set_id'] = None
+        await show(
+            update, context,
+            f'Тренировка <code>{esc(session[1])}</code>.\nВыбери тренажёр.',
+            exercises_keyboard(db),
         )
         return CHOOSE_EXERCISE
 
     if data == 'resume':
-        session = db.get_open_session()
-        if session is None:
-            session = db.open_session()
+        session = db.get_open_session() or db.open_session()
         context.user_data['session_id'] = session[0]
-        await query.edit_message_text(
-            f'Продолжаем {session[1]}. Выбери тренажёр:',
-            reply_markup=exercises_keyboard(db),
+        context.user_data['editing_set_id'] = None
+        await show(
+            update, context,
+            f'Продолжаем <code>{esc(session[1])}</code>.\nВыбери тренажёр.',
+            exercises_keyboard(db),
         )
         return CHOOSE_EXERCISE
 
     if data == 'finish':
-        try:
-            closed = db.close_session(context.user_data.get('session_id'))
-            text = f'Тренировка {closed[1]} закрыта.'
-        except ValueError:
-            text = 'Нет открытой тренировки.'
-        context.user_data.clear()
-        await query.edit_message_text(text, reply_markup=main_keyboard(False))
-        return MENU
+        return await finish_session(update, context)
 
     if data == 'new_exercise':
         context.user_data['new_exercise'] = {}
-        await query.edit_message_text('Название тренажёра:')
+        await show(update, context, '<b>Название</b> тренажёра:')
         return NEW_NAME
+
+    if data == 'hist' or data.startswith('hd'):
+        return await history_callback(update, context)
 
     return MENU
 
 
-async def _prepare_exercise_prompt(
-    update: Update,
-    context: ContextTypes.DEFAULT_TYPE,
-    exercise_id: int,
-    weight_override: float | None = None,
-) -> int:
+async def finish_session(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     db = get_db(context)
-    exercise = db.get_exercise_by_id(exercise_id)
-    if exercise is None:
-        await update.effective_message.reply_text('Упражнение не найдено.')
-        return CHOOSE_EXERCISE
+    try:
+        closed = db.close_session(context.user_data.get('session_id'))
+        text = f'Тренировка <code>{esc(closed[1])}</code> закрыта.'
+    except ValueError:
+        text = 'Нет открытой тренировки.'
+    context.user_data['session_id'] = None
+    context.user_data['editing_set_id'] = None
+    await show(update, context, text, main_keyboard(False))
+    return MENU
 
-    session_id = context.user_data.get('session_id')
-    if session_id is None:
-        session = db.open_session()
-        session_id = session[0]
-        context.user_data['session_id'] = session_id
 
-    context.user_data['exercise_id'] = exercise_id
+def remember_exercise(context, exercise: tuple, session_id: int | None) -> None:
+    context.user_data['exercise_id'] = exercise[0]
     context.user_data['exercise_name'] = exercise[1]
     context.user_data['exercise_type'] = exercise[4]
     context.user_data['weight_type'] = exercise[5]
     context.user_data['weight_step'] = exercise[7]
-    context.user_data['fixing'] = False
+    if session_id is not None:
+        context.user_data['session_id'] = session_id
 
-    suggestion = db.get_suggestion(exercise[1], session_id=session_id) or {}
-    if weight_override is not None:
-        suggestion = dict(suggestion)
-        suggestion['weight'] = weight_override
 
-    context.user_data['suggestion'] = suggestion
-
-    lines = [f'{exercise_label(exercise)} ({exercise[1]})']
-    if exercise[6]:
-        lines.append(f'Настройки: {exercise[6]}')
-    previous = db.get_previous_sets(exercise[1], before_session_id=session_id)
-    if previous:
-        lines.append(f'Прошлый последний: {format_set(previous[-1])}')
-    if suggestion:
-        if exercise[4] == STRENGTH and suggestion.get('weight') is not None:
-            lines.append(
-                f'Предложение: {suggestion["weight"]} {suggestion.get("units") or "kg"} '
-                f'× {suggestion.get("repetitions")}'
-            )
-        elif suggestion.get('time') is not None:
-            lines.append(
-                f'Предложение: {suggestion["time"]}с @ {suggestion.get("speed")} '
-                f'{suggestion.get("units") or "kph"}'
-            )
-
+async def open_measure_prompt(update, context, exercise: tuple) -> int:
+    db = get_db(context)
+    if context.user_data.get('editing_set_id'):
+        draft = context.user_data.get('suggestion') or {}
+    else:
+        draft = current_reference(db, context)
     is_strength = exercise[4] == STRENGTH
     if is_strength:
-        proposed = suggestion.get('weight')
-        lines.append(
-            'Вес (отправь число'
-            + (f' или ok = {proposed}' if proposed is not None else '')
-            + '):'
-        )
-        prompt = '\n'.join(lines)
-        if update.callback_query:
-            await update.callback_query.edit_message_text(prompt)
-        else:
-            await update.effective_message.reply_text(prompt)
-        return SET_WEIGHT
-
-    proposed_time = suggestion.get('time')
-    lines.append(
-        'Время в секундах'
-        + (f' (ok = {proposed_time})' if proposed_time is not None else '')
-        + ':'
-    )
-    prompt = '\n'.join(lines)
-    if update.callback_query:
-        await update.callback_query.edit_message_text(prompt)
+        ask = '<b>Вес, кг.</b> Кнопка или число.'
+        if draft.get('weight') is not None:
+            ask += f' Середина — {esc(fmt_num(draft["weight"]))}'
     else:
-        await update.effective_message.reply_text(prompt)
+        ask = '<b>Время, сек.</b> Кнопка или число.'
+    await show(update, context, exercise_card(context, exercise, ask), weight_markup(draft, is_strength))
     return SET_WEIGHT
+
+
+async def open_reps_prompt(update, context, exercise: tuple, note: str | None = None) -> int:
+    draft = context.user_data.get('suggestion') or {}
+    is_strength = exercise[4] == STRENGTH
+    if is_strength:
+        chosen = context.user_data.get('draft_weight', draft.get('weight'))
+        ask = '<b>Повторения.</b> Кнопка или число.'
+        if chosen is not None:
+            ask = f'<b>{esc(fmt_num(chosen))} кг</b>\n{ask}'
+        if draft.get('repetitions') is not None:
+            ask += f' Середина — {esc(draft["repetitions"])}'
+    else:
+        ask = '<b>Скорость.</b> Кнопка или число.'
+    if note:
+        ask = f'{esc(note)}\n\n{ask}'
+    await show(update, context, exercise_card(context, exercise, ask), reps_markup(draft, is_strength))
+    return SET_REPS
+
+
+async def open_feeling_prompt(update, context, exercise: tuple) -> int:
+    draft = context.user_data.get('suggestion') or {}
+    chosen = format_set({
+        'weight': context.user_data.get('draft_weight', draft.get('weight')),
+        'repetitions': context.user_data.get('draft_reps', draft.get('repetitions')),
+        'time': context.user_data.get('draft_time', draft.get('time')),
+        'speed': context.user_data.get('draft_speed', draft.get('speed')),
+        'units': draft.get('units') or ('kg' if exercise[4] == STRENGTH else 'kph'),
+        'feeling': None,
+    })
+    default_feeling = draft.get('feeling') or 3
+    context.user_data['draft_feeling_default'] = default_feeling
+    ask = f'<b>{esc(chosen)}</b>\n\n<b>Ощущение</b> 1–5, по умолчанию {default_feeling}.'
+    await show(update, context, exercise_card(context, exercise, ask), feeling_keyboard())
+    return SET_FEELING
 
 
 async def choose_exercise(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     if not await ensure_authorized(update):
         return ConversationHandler.END
-
     query = update.callback_query
     await query.answer()
-    db = get_db(context)
     data = query.data
+    db = get_db(context)
 
     if data == 'finish':
-        return await menu_callback(update, context)
+        return await finish_session(update, context)
     if data == 'new_exercise':
         context.user_data['new_exercise'] = {}
-        await query.edit_message_text('Название тренажёра:')
+        await show(update, context, '<b>Название</b> тренажёра:')
         return NEW_NAME
-    if data.startswith('ex:'):
-        exercise_id = int(data.split(':', 1)[1])
-        return await _prepare_exercise_prompt(update, context, exercise_id)
-
-    if data == 'another_set':
-        return await _prepare_exercise_prompt(
-            update, context, context.user_data['exercise_id']
-        )
-    if data in ('heavier', 'lighter'):
-        exercise = db.get_exercise_by_id(context.user_data['exercise_id'])
-        suggestion = context.user_data.get('suggestion') or {}
-        current = suggestion.get('weight')
-        if current is None:
-            sets = db.get_sets_for_exercise(
-                exercise[1], session_id=context.user_data.get('session_id')
-            )
-            current = sets[-1][4] if sets else 0
-        next_weight = adjust_weight(
-            float(current),
-            exercise[5],
-            exercise[7] or 2.5,
-            heavier=(data == 'heavier'),
-        )
-        return await _prepare_exercise_prompt(
-            update, context, exercise[0], weight_override=next_weight
-        )
-    if data == 'repeat_interval':
-        return await _prepare_exercise_prompt(
-            update, context, context.user_data['exercise_id']
-        )
     if data == 'next_exercise':
-        await query.edit_message_text(
-            'Выбери тренажёр:',
-            reply_markup=exercises_keyboard(db),
-        )
+        await show(update, context, 'Выбери тренажёр.', exercises_keyboard(db))
         return CHOOSE_EXERCISE
+    if data == 'settings':
+        return await show_settings(update, context)
+    if data.startswith('ex:'):
+        exercise = db.get_exercise_by_id(int(data.split(':', 1)[1]))
+        if exercise is None:
+            await show(update, context, 'Упражнение не найдено.', exercises_keyboard(db))
+            return CHOOSE_EXERCISE
+        session_id = context.user_data.get('session_id')
+        if session_id is None:
+            session = db.open_session()
+            session_id = session[0]
+        remember_exercise(context, exercise, session_id)
+        context.user_data['editing_set_id'] = None
+        context.user_data['return_to'] = None
+        return await open_measure_prompt(update, context, exercise)
+    if data == 'another_set':
+        exercise = db.get_exercise_by_id(context.user_data['exercise_id'])
+        context.user_data['editing_set_id'] = None
+        return await open_measure_prompt(update, context, exercise)
+    if data == 'same':
+        return await repeat_same(update, context)
+    if data == 'dellast':
+        return await delete_last(update, context)
     if data == 'fix_last':
-        context.user_data['fixing'] = True
-        return await _prepare_exercise_prompt(
-            update, context, context.user_data['exercise_id']
-        )
-    if data == 'edit_settings':
-        await query.edit_message_text('Новые настройки тренажёра (пусто = очистить):')
-        return EDIT_SETTINGS
-
+        return await fix_last(update, context)
     return CHOOSE_EXERCISE
+
+
+async def repeat_same(update, context) -> int:
+    db = get_db(context)
+    exercise = db.get_exercise_by_id(context.user_data['exercise_id'])
+    draft = current_reference(db, context)
+    context.user_data['editing_set_id'] = None
+    is_strength = exercise[4] == STRENGTH
+    if is_strength and draft.get('weight') is not None and draft.get('repetitions') is not None:
+        context.user_data['draft_weight'] = float(draft['weight'])
+        context.user_data['draft_reps'] = int(draft['repetitions'])
+        return await open_feeling_prompt(update, context, exercise)
+    if not is_strength and draft.get('time') is not None and draft.get('speed') is not None:
+        context.user_data['draft_time'] = int(draft['time'])
+        context.user_data['draft_speed'] = float(draft['speed'])
+        return await open_feeling_prompt(update, context, exercise)
+    return await open_measure_prompt(update, context, exercise)
+
+
+async def delete_last(update, context) -> int:
+    db = get_db(context)
+    exercise = db.get_exercise_by_id(context.user_data['exercise_id'])
+    sets = db.get_sets_for_exercise(exercise[1], session_id=context.user_data.get('session_id'))
+    if not sets:
+        await show(update, context, 'Удалять нечего.', exercises_keyboard(db))
+        return CHOOSE_EXERCISE
+    db.delete_set_by_id(sets[-1][0])
+    remaining = db.get_sets_for_exercise(exercise[1], session_id=context.user_data.get('session_id'))
+    if not remaining:
+        await show(update, context, f'Подход удалён.\n\nВыбери тренажёр.', exercises_keyboard(db))
+        return CHOOSE_EXERCISE
+    current_reference(db, context)
+    await show(
+        update, context,
+        exercise_card(context, exercise, 'Последний подход удалён.'),
+        after_set_keyboard(True),
+    )
+    return CHOOSE_EXERCISE
+
+
+async def fix_last(update, context) -> int:
+    db = get_db(context)
+    exercise = db.get_exercise_by_id(context.user_data['exercise_id'])
+    sets = db.get_sets_for_exercise(exercise[1], session_id=context.user_data.get('session_id'))
+    if not sets:
+        await show(update, context, 'Исправлять нечего.')
+        return CHOOSE_EXERCISE
+    context.user_data['editing_set_id'] = sets[-1][0]
+    context.user_data['return_to'] = None
+    context.user_data['suggestion'] = set_tuple_to_dict(sets[-1])
+    context.user_data['today_sets'] = [set_tuple_to_dict(row) for row in sets]
+    return await open_measure_prompt(update, context, exercise)
+
+
+async def on_weight_choice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    if not await ensure_authorized(update):
+        return ConversationHandler.END
+    query = update.callback_query
+    await query.answer()
+    data = query.data
+    db = get_db(context)
+    exercise = db.get_exercise_by_id(context.user_data['exercise_id'])
+    if data == 'settings':
+        return await show_settings(update, context)
+    if data == 'back_after':
+        return_to = context.user_data.get('return_to')
+        if return_to:
+            workout_date, exercise_id = return_to.split('|')
+            return await show_history_exercise(update, context, workout_date, int(exercise_id))
+        if context.user_data.get('today_sets'):
+            await show(
+                update, context,
+                exercise_card(context, exercise, 'Что дальше?'),
+                after_set_keyboard(True),
+            )
+        else:
+            await show(update, context, 'Выбери тренажёр.', exercises_keyboard(db))
+        return CHOOSE_EXERCISE
+    _prefix, raw = data.split(':', 1)
+    if context.user_data.get('exercise_type') == STRENGTH:
+        context.user_data['draft_weight'] = float(raw)
+    else:
+        context.user_data['draft_time'] = int(float(raw))
+    return await open_reps_prompt(update, context, exercise)
 
 
 async def receive_weight(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     if not await ensure_authorized(update):
         return ConversationHandler.END
-
     text = update.message.text.strip()
-    suggestion = context.user_data.get('suggestion') or {}
-    is_strength = context.user_data.get('exercise_type') == STRENGTH
-
-    if text == '' or text.lower() in ('ok', 'да', '+'):
-        value = suggestion.get('weight') if is_strength else suggestion.get('time')
+    db = get_db(context)
+    exercise = db.get_exercise_by_id(context.user_data['exercise_id'])
+    draft = context.user_data.get('suggestion') or {}
+    is_strength = exercise[4] == STRENGTH
+    if text.lower() in ACCEPT_DEFAULT:
+        value = draft.get('weight') if is_strength else draft.get('time')
         if value is None:
-            await update.message.reply_text('Нет предложения, введи число.')
+            await show(
+                update, context,
+                exercise_card(context, exercise, 'Нет предложения. Введи число.'),
+                weight_markup(draft, is_strength),
+            )
             return SET_WEIGHT
     else:
         try:
             value = float(text.replace(',', '.'))
-            if not is_strength:
-                value = int(value)
         except ValueError:
-            await update.message.reply_text('Нужно число.')
+            await show(
+                update, context,
+                exercise_card(context, exercise, 'Нужно число.'),
+                weight_markup(draft, is_strength),
+            )
             return SET_WEIGHT
-
     if is_strength:
+        if value < 0:
+            await show(
+                update, context,
+                exercise_card(context, exercise, 'Вес не может быть отрицательным.'),
+                weight_markup(draft, True),
+            )
+            return SET_WEIGHT
         context.user_data['draft_weight'] = float(value)
-        proposed = suggestion.get('repetitions')
-        tip = f'Повторения' + (f' (ok = {proposed})' if proposed is not None else '') + ':'
-        await update.message.reply_text(tip)
     else:
+        if int(value) <= 0:
+            await show(
+                update, context,
+                exercise_card(context, exercise, 'Время должно быть больше нуля.'),
+                weight_markup(draft, False),
+            )
+            return SET_WEIGHT
         context.user_data['draft_time'] = int(value)
-        proposed = suggestion.get('speed')
-        tip = f'Скорость' + (f' (ok = {proposed})' if proposed is not None else '') + ':'
-        await update.message.reply_text(tip)
-    return SET_REPS
+    return await open_reps_prompt(update, context, exercise)
+
+
+async def on_reps_choice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    if not await ensure_authorized(update):
+        return ConversationHandler.END
+    query = update.callback_query
+    await query.answer()
+    data = query.data
+    db = get_db(context)
+    exercise = db.get_exercise_by_id(context.user_data['exercise_id'])
+    if data == 'back_weight':
+        return await open_measure_prompt(update, context, exercise)
+    _prefix, raw = data.split(':', 1)
+    if exercise[4] == STRENGTH:
+        context.user_data['draft_reps'] = int(float(raw))
+    else:
+        context.user_data['draft_speed'] = float(raw)
+    return await open_feeling_prompt(update, context, exercise)
 
 
 async def receive_reps(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     if not await ensure_authorized(update):
         return ConversationHandler.END
-
     text = update.message.text.strip()
-    suggestion = context.user_data.get('suggestion') or {}
-    is_strength = context.user_data.get('exercise_type') == STRENGTH
-
-    if text == '' or text.lower() in ('ok', 'да', '+'):
-        value = suggestion.get('repetitions') if is_strength else suggestion.get('speed')
+    db = get_db(context)
+    exercise = db.get_exercise_by_id(context.user_data['exercise_id'])
+    draft = context.user_data.get('suggestion') or {}
+    is_strength = exercise[4] == STRENGTH
+    if text.lower() in ACCEPT_DEFAULT:
+        value = draft.get('repetitions') if is_strength else draft.get('speed')
         if value is None:
-            await update.message.reply_text('Нет предложения, введи число.')
-            return SET_REPS
+            return await open_reps_prompt(update, context, exercise, 'Нет предложения. Введи число.')
     else:
         try:
             value = float(text.replace(',', '.'))
-            if is_strength:
-                value = int(value)
         except ValueError:
-            await update.message.reply_text('Нужно число.')
-            return SET_REPS
-
+            return await open_reps_prompt(update, context, exercise, 'Нужно число.')
     if is_strength:
+        if int(value) <= 0:
+            return await open_reps_prompt(
+                update, context, exercise, 'Повторения должны быть больше нуля.'
+            )
         context.user_data['draft_reps'] = int(value)
     else:
+        if float(value) <= 0:
+            return await open_reps_prompt(
+                update, context, exercise, 'Скорость должна быть больше нуля.'
+            )
         context.user_data['draft_speed'] = float(value)
-
-    proposed_feeling = suggestion.get('feeling') or 3
-    context.user_data['draft_feeling_default'] = proposed_feeling
-    await update.message.reply_text(
-        f'Ощущение (1 тяжело .. 5 легко), по умолчанию {proposed_feeling}:',
-        reply_markup=feeling_keyboard(),
-    )
-    return SET_FEELING
+    return await open_feeling_prompt(update, context, exercise)
 
 
 async def receive_feeling_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
@@ -439,115 +673,401 @@ async def receive_feeling_callback(update: Update, context: ContextTypes.DEFAULT
         return ConversationHandler.END
     query = update.callback_query
     await query.answer()
-    feeling = int(query.data.split(':', 1)[1])
-    return await _save_set(update, context, feeling, via_callback=True)
+    if query.data == 'back_reps':
+        db = get_db(context)
+        exercise = db.get_exercise_by_id(context.user_data['exercise_id'])
+        return await open_reps_prompt(update, context, exercise)
+    return await save_set(update, context, int(query.data.split(':', 1)[1]))
 
 
 async def receive_feeling_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     if not await ensure_authorized(update):
         return ConversationHandler.END
     text = update.message.text.strip()
-    if text == '' or text.lower() in ('ok', 'да', '+'):
-        feeling = context.user_data.get('draft_feeling_default', 3)
+    db = get_db(context)
+    exercise = db.get_exercise_by_id(context.user_data['exercise_id'])
+    if text.lower() in ACCEPT_DEFAULT:
+        feeling = int(context.user_data.get('draft_feeling_default', 3))
     else:
         try:
             feeling = int(text)
         except ValueError:
-            await update.message.reply_text('Нужно число от 1 до 5.')
-            return SET_FEELING
+            feeling = 0
         if not 1 <= feeling <= 5:
-            await update.message.reply_text('Нужно число от 1 до 5.')
+            await show(
+                update, context,
+                exercise_card(context, exercise, 'Нужно число от 1 до 5.'),
+                feeling_keyboard(),
+            )
             return SET_FEELING
-    return await _save_set(update, context, feeling, via_callback=False)
+    return await save_set(update, context, feeling)
 
 
-async def _save_set(
-    update: Update,
-    context: ContextTypes.DEFAULT_TYPE,
-    feeling: int,
-    via_callback: bool,
-) -> int:
+async def save_set(update, context, feeling: int) -> int:
     db = get_db(context)
-    exercise_name = context.user_data['exercise_name']
-    session_id = context.user_data['session_id']
-    is_strength = context.user_data.get('exercise_type') == STRENGTH
-    fixing = context.user_data.get('fixing', False)
+    exercise = db.get_exercise_by_id(context.user_data['exercise_id'])
+    is_strength = exercise[4] == STRENGTH
+    draft = context.user_data.get('suggestion') or {}
+    if is_strength:
+        error = validate_strength(context.user_data['draft_weight'], context.user_data['draft_reps'])
+    else:
+        error = validate_cardio(context.user_data['draft_time'], context.user_data['draft_speed'])
+    if error:
+        await show(update, context, exercise_card(context, exercise, error), feeling_keyboard())
+        return SET_FEELING
 
+    units = draft.get('units') or ('kg' if is_strength else 'kph')
     try:
-        if fixing:
+        if context.user_data.get('editing_set_id'):
             if is_strength:
-                db.update_last_set(
-                    exercise_name,
-                    session_id=session_id,
+                db.update_set_by_id(
+                    context.user_data['editing_set_id'],
                     weight=context.user_data['draft_weight'],
                     repetitions=context.user_data['draft_reps'],
+                    units=units,
                     feeling=feeling,
                 )
             else:
-                db.update_last_set(
-                    exercise_name,
-                    session_id=session_id,
+                db.update_set_by_id(
+                    context.user_data['editing_set_id'],
                     time=context.user_data['draft_time'],
                     speed=context.user_data['draft_speed'],
+                    units=units,
                     feeling=feeling,
                 )
-            action = 'Исправлен'
+            title = 'Подход исправлен'
         else:
             if is_strength:
                 db.add_set(
-                    exercise_name,
+                    exercise[1],
                     weight=context.user_data['draft_weight'],
                     repetitions=context.user_data['draft_reps'],
+                    units=units,
                     feeling=feeling,
-                    session_id=session_id,
+                    session_id=context.user_data.get('session_id'),
                 )
             else:
                 db.add_set(
-                    exercise_name,
+                    exercise[1],
                     time=context.user_data['draft_time'],
                     speed=context.user_data['draft_speed'],
+                    units=units,
                     feeling=feeling,
-                    session_id=session_id,
+                    session_id=context.user_data.get('session_id'),
                 )
-            action = 'Записан'
-
-        sets = db.get_sets_for_exercise(exercise_name, session_id=session_id)
-        last = sets[-1]
-        text = f'{action} подход #{len(sets)}: {format_set(last)}'
-        markup = after_set_keyboard(is_strength)
-        if via_callback:
-            await update.callback_query.edit_message_text(text, reply_markup=markup)
-        else:
-            await update.message.reply_text(text, reply_markup=markup)
-        context.user_data['fixing'] = False
-        return CHOOSE_EXERCISE
+            title = 'Подход записан'
     except Exception as exc:
-        message = f'Ошибка: {exc}'
-        if via_callback:
-            await update.callback_query.edit_message_text(message)
-        else:
-            await update.message.reply_text(message)
-        return MENU
+        logger.exception('Failed to save set')
+        await show(
+            update, context,
+            exercise_card(context, exercise, humanize_error(exc)),
+            feeling_keyboard(),
+        )
+        return SET_FEELING
+
+    context.user_data['editing_set_id'] = None
+    return_to = context.user_data.get('return_to')
+    if return_to:
+        workout_date, exercise_id = return_to.split('|')
+        context.user_data['return_to'] = None
+        return await show_history_exercise(update, context, workout_date, int(exercise_id), title)
+
+    current_reference(db, context)
+    last = context.user_data['today_sets'][-1]
+    ask = f'✅ <b>{title}</b> #{len(context.user_data["today_sets"])}\n{esc(format_set(last))}'
+    await show(update, context, exercise_card(context, exercise, ask), after_set_keyboard(True))
+    return CHOOSE_EXERCISE
 
 
-async def edit_settings(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+async def show_settings(update, context) -> int:
+    db = get_db(context)
+    exercise = db.get_exercise_by_id(context.user_data['exercise_id'])
+    items, legacy = parse_settings(exercise[6])
+    context.user_data['settings_items'] = items
+    lines = [f'<b>Настройки</b> · {esc(exercise_label(exercise))}']
+    if items:
+        lines.append('')
+        for item in items:
+            lines.append(f"{esc(item['name'])} — {esc(item['value'])}")
+    elif legacy:
+        lines.extend(['', esc(legacy), '', 'Новый параметр заменит этот текст.'])
+    else:
+        lines.append('\nПока пусто. Добавь параметр, например седло.')
+    rows = []
+    for index, item in enumerate(items):
+        rows.append([
+            InlineKeyboardButton(str(item['name']), callback_data=f'cfg:{index}'),
+            InlineKeyboardButton('убрать', callback_data=f'cfgdel:{index}'),
+        ])
+    rows.append([InlineKeyboardButton('Добавить', callback_data='cfgadd')])
+    rows.append([InlineKeyboardButton('К тренировке', callback_data='cfgback')])
+    await show(update, context, '\n'.join(lines), InlineKeyboardMarkup(rows))
+    return SETTINGS
+
+
+async def settings_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     if not await ensure_authorized(update):
         return ConversationHandler.END
+    query = update.callback_query
+    await query.answer()
+    data = query.data
+    items = context.user_data.get('settings_items') or []
+    if data == 'cfgback':
+        db = get_db(context)
+        exercise = db.get_exercise_by_id(context.user_data['exercise_id'])
+        current_reference(db, context)
+        can_repeat = bool(context.user_data.get('today_sets'))
+        await show(
+            update, context,
+            exercise_card(context, exercise, 'Что дальше?'),
+            after_set_keyboard(can_repeat) if can_repeat else exercises_keyboard(db),
+        )
+        return CHOOSE_EXERCISE if can_repeat else CHOOSE_EXERCISE
+    if data == 'cfgadd':
+        context.user_data['setting_index'] = None
+        await show(update, context, '<b>Название параметра</b>, например седло:')
+        return SETTING_NAME
+    if data.startswith('cfgdel:'):
+        index = int(data.split(':', 1)[1])
+        if 0 <= index < len(items):
+            items.pop(index)
+            _save_settings(context, items)
+        return await show_settings(update, context)
+    if data.startswith('cfg:'):
+        index = int(data.split(':', 1)[1])
+        context.user_data['setting_index'] = index
+        current = items[index]['value'] if 0 <= index < len(items) else None
+        await show(
+            update, context,
+            f"<b>{esc(items[index]['name'])}</b> — новое число:",
+            _value_keyboard(current),
+        )
+        return SETTING_VALUE
+    return SETTINGS
+
+
+def _save_settings(context, items: list[dict]) -> None:
     db = get_db(context)
-    settings = update.message.text.strip() or None
-    db.update_machine_settings(context.user_data['exercise_name'], settings)
-    await update.message.reply_text(
-        'Настройки обновлены.',
-        reply_markup=after_set_keyboard(context.user_data.get('exercise_type') == STRENGTH),
-    )
-    return CHOOSE_EXERCISE
+    exercise = db.get_exercise_by_id(context.user_data['exercise_id'])
+    db.update_machine_settings(exercise[1], dump_settings(items))
+    context.user_data['settings_items'] = items
+
+
+def _value_keyboard(current) -> InlineKeyboardMarkup:
+    rows = option_rows(setting_value_options(current), 'cfgv')
+    rows.append([InlineKeyboardButton('Назад', callback_data='cfgback')])
+    return InlineKeyboardMarkup(rows)
+
+
+async def setting_name(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    if not await ensure_authorized(update):
+        return ConversationHandler.END
+    name = update.message.text.strip()
+    if not name:
+        await show(update, context, 'Название не может быть пустым.')
+        return SETTING_NAME
+    context.user_data['setting_name'] = name
+    await show(update, context, f'<b>{esc(name)}</b> — число:', _value_keyboard(None))
+    return SETTING_VALUE
+
+
+async def setting_value_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    if not await ensure_authorized(update):
+        return ConversationHandler.END
+    query = update.callback_query
+    await query.answer()
+    if query.data == 'cfgback':
+        return await show_settings(update, context)
+    value = float(query.data.split(':', 1)[1])
+    if value == int(value):
+        value = int(value)
+    return await store_setting_value(update, context, value)
+
+
+async def setting_value_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    if not await ensure_authorized(update):
+        return ConversationHandler.END
+    text = update.message.text.strip().replace(',', '.')
+    try:
+        value = float(text)
+    except ValueError:
+        await show(update, context, 'Нужно число.', _value_keyboard(None))
+        return SETTING_VALUE
+    if value == int(value):
+        value = int(value)
+    return await store_setting_value(update, context, value)
+
+
+async def store_setting_value(update, context, value) -> int:
+    items = list(context.user_data.get('settings_items') or [])
+    index = context.user_data.get('setting_index')
+    if index is None:
+        items.append({'name': context.user_data['setting_name'], 'value': value})
+    elif 0 <= index < len(items):
+        items[index]['value'] = value
+    _save_settings(context, items)
+    return await show_settings(update, context)
+
+
+async def history_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    if not await ensure_authorized(update):
+        return ConversationHandler.END
+    query = update.callback_query
+    if query is not None:
+        try:
+            await query.answer()
+        except BadRequest:
+            pass
+    data = query.data if query else 'hist'
+    db = get_db(context)
+
+    if data in ('hist', 'hist:menu'):
+        dates = db.get_all_dates()[-8:][::-1]
+        if not dates:
+            await show(update, context, 'Записей пока нет.', main_keyboard(db.get_open_session() is not None))
+            return MENU
+        rows = [[InlineKeyboardButton(item.isoformat(), callback_data=f'hd:{item.isoformat()}')] for item in dates]
+        rows.append([InlineKeyboardButton('В меню', callback_data='histmenu')])
+        await show(update, context, '<b>Записи</b>', InlineKeyboardMarkup(rows))
+        return HISTORY
+
+    if data == 'histmenu':
+        return await cmd_start(update, context)
+
+    if data.startswith('hddelok:'):
+        workout_date = date.fromisoformat(data.split(':', 1)[1])
+        db.delete_workout_by_date(workout_date)
+        await show(update, context, f'Тренировка {esc(workout_date.isoformat())} удалена.')
+        return await history_callback_data(update, context, 'hist')
+
+    if data.startswith('hddel:'):
+        workout_date = data.split(':', 1)[1]
+        await show(
+            update, context,
+            f'Удалить всю тренировку <code>{esc(workout_date)}</code>?',
+            InlineKeyboardMarkup([
+                [InlineKeyboardButton('Да, удалить', callback_data=f'hddelok:{workout_date}')],
+                [InlineKeyboardButton('Назад', callback_data=f'hd:{workout_date}')],
+            ]),
+        )
+        return HISTORY
+
+    if data.startswith('hdels:'):
+        set_id = int(data.split(':', 1)[1])
+        target = context.user_data.get('history_target')
+        db.delete_set_by_id(set_id)
+        if target:
+            return await show_history_exercise(update, context, target[0], target[1], 'Подход удалён')
+        return await history_callback_data(update, context, 'hist')
+
+    if data.startswith('hdelx:'):
+        _prefix, workout_date, exercise_id = data.split(':')
+        exercise = db.get_exercise_by_id(int(exercise_id))
+        db.delete_workout(date.fromisoformat(workout_date), exercise[1])
+        return await show_history_day(update, context, workout_date, 'Упражнение убрано из дня')
+
+    if data.startswith('hd:'):
+        return await show_history_day(update, context, data.split(':', 1)[1])
+
+    if data.startswith('he:'):
+        _prefix, workout_date, exercise_id = data.split(':')
+        return await show_history_exercise(update, context, workout_date, int(exercise_id))
+
+    if data.startswith('hs:'):
+        set_id = int(data.split(':', 1)[1])
+        return await begin_history_edit(update, context, set_id)
+
+    return HISTORY
+
+
+async def history_callback_data(update, context, data: str) -> int:
+    update.callback_query.data = data
+    return await history_callback(update, context)
+
+
+async def show_history_day(update, context, workout_date: str, note: str | None = None) -> int:
+    db = get_db(context)
+    log = db.session_log(date.fromisoformat(workout_date))
+    lines = [f'<b>{esc(workout_date)}</b>']
+    if note:
+        lines.extend(['', esc(note)])
+    buttons = []
+    if not log:
+        lines.append('\nПусто.')
+    for item in log:
+        label = item['alias'] or item['name']
+        count = len(item['sets'])
+        buttons.append(InlineKeyboardButton(
+            f'{label} · {count}',
+            callback_data=f"he:{workout_date}:{item['exercise_id']}",
+        ))
+    rows = grid(buttons, 1)
+    rows.append([InlineKeyboardButton('Удалить день', callback_data=f'hddel:{workout_date}')])
+    rows.append([InlineKeyboardButton('К датам', callback_data='hist')])
+    await show(update, context, '\n'.join(lines), InlineKeyboardMarkup(rows))
+    return HISTORY
+
+
+async def show_history_exercise(update, context, workout_date: str, exercise_id: int, note: str | None = None) -> int:
+    db = get_db(context)
+    log = db.session_log(date.fromisoformat(workout_date))
+    item = next((entry for entry in log if entry['exercise_id'] == exercise_id), None)
+    exercise = db.get_exercise_by_id(exercise_id)
+    context.user_data['history_target'] = (workout_date, exercise_id)
+    if item is None or exercise is None:
+        return await show_history_day(update, context, workout_date, note or 'Упражнения в этот день нет')
+    lines = [f'<b>{esc(item["alias"] or item["name"])}</b>', esc(workout_date)]
+    if note:
+        lines.extend(['', esc(note)])
+    rows = []
+    if not item['sets']:
+        lines.append('\nПодходов нет.')
+    for index, item_set in enumerate(item['sets'], 1):
+        lines.append(f"{index}. {esc(format_set(item_set))}")
+        rows.append([
+            InlineKeyboardButton(f'Править {index}', callback_data=f"hs:{item_set['id']}"),
+            InlineKeyboardButton(f'Удалить {index}', callback_data=f"hdels:{item_set['id']}"),
+        ])
+    rows.append([InlineKeyboardButton(
+        'Убрать упражнение из дня',
+        callback_data=f'hdelx:{workout_date}:{exercise_id}',
+    )])
+    rows.append([InlineKeyboardButton('К дню', callback_data=f'hd:{workout_date}')])
+    await show(update, context, '\n'.join(lines), InlineKeyboardMarkup(rows))
+    return HISTORY
+
+
+async def begin_history_edit(update, context, set_id: int) -> int:
+    db = get_db(context)
+    row = db.get_set(set_id)
+    target = context.user_data.get('history_target')
+    if row is None or not target:
+        await show(update, context, 'Подход не найден.')
+        return HISTORY
+    exercise = db.get_exercise_by_id(target[1])
+    session = db.get_session_by_date(date.fromisoformat(target[0]))
+    remember_exercise(context, exercise, session[0] if session else None)
+    context.user_data['editing_set_id'] = set_id
+    context.user_data['return_to'] = f'{target[0]}|{target[1]}'
+    context.user_data['suggestion'] = set_tuple_to_dict(row)
+    context.user_data['today_sets'] = []
+    context.user_data['previous_last'] = None
+    return await open_measure_prompt_from_draft(update, context, exercise)
+
+
+async def open_measure_prompt_from_draft(update, context, exercise: tuple) -> int:
+    draft = context.user_data.get('suggestion') or {}
+    is_strength = exercise[4] == STRENGTH
+    ask = '<b>Вес, кг.</b> Кнопка или число.' if is_strength else '<b>Время, сек.</b> Кнопка или число.'
+    await show(update, context, exercise_card(context, exercise, ask), weight_markup(draft, is_strength))
+    return SET_WEIGHT
 
 
 async def new_name(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     if not await ensure_authorized(update):
         return ConversationHandler.END
     context.user_data['new_exercise']['name'] = update.message.text.strip()
-    await update.message.reply_text('Псевдоним (или - чтобы пропустить):')
+    await show(update, context, 'Псевдоним или <code>-</code>:')
     return NEW_ALIAS
 
 
@@ -556,11 +1076,13 @@ async def new_alias(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
         return ConversationHandler.END
     text = update.message.text.strip()
     context.user_data['new_exercise']['alias'] = None if text in ('-', '') else text
-    keyboard = InlineKeyboardMarkup([[
-        InlineKeyboardButton('Силовое', callback_data='type:strength'),
-        InlineKeyboardButton('Кардио', callback_data='type:cardio'),
-    ]])
-    await update.message.reply_text('Тип:', reply_markup=keyboard)
+    await show(
+        update, context, '<b>Тип</b>',
+        InlineKeyboardMarkup([[
+            InlineKeyboardButton('Силовое', callback_data='type:strength'),
+            InlineKeyboardButton('Кардио', callback_data='type:cardio'),
+        ]]),
+    )
     return NEW_TYPE
 
 
@@ -574,14 +1096,15 @@ async def new_type(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     if exercise_type == CARDIO:
         context.user_data['new_exercise']['weight_type'] = None
         context.user_data['new_exercise']['weight_step'] = None
-        await query.edit_message_text('Настройки тренажёра (или -):')
+        await show(update, context, 'Настройки текстом или <code>-</code>. Потом их можно разложить на числа.')
         return NEW_SETTINGS
-
-    keyboard = InlineKeyboardMarkup([[
-        InlineKeyboardButton('Обычный вес', callback_data='wtype:normal'),
-        InlineKeyboardButton('Поддержка', callback_data='wtype:assisted'),
-    ]])
-    await query.edit_message_text('Тип веса:', reply_markup=keyboard)
+    await show(
+        update, context, '<b>Тип веса</b>',
+        InlineKeyboardMarkup([[
+            InlineKeyboardButton('Обычный', callback_data='wtype:normal'),
+            InlineKeyboardButton('Поддержка', callback_data='wtype:assisted'),
+        ]]),
+    )
     return NEW_WEIGHT_TYPE
 
 
@@ -591,7 +1114,7 @@ async def new_weight_type(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     query = update.callback_query
     await query.answer()
     context.user_data['new_exercise']['weight_type'] = query.data.split(':', 1)[1]
-    await query.edit_message_text('Шаг веса (ok = 2.5):')
+    await show(update, context, 'Шаг веса, <code>ok</code> = 2.5:')
     return NEW_STEP
 
 
@@ -599,16 +1122,19 @@ async def new_step(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     if not await ensure_authorized(update):
         return ConversationHandler.END
     text = update.message.text.strip()
-    if text in ('', '-', 'ok'):
+    if text.lower() in ACCEPT_DEFAULT or text == '-':
         step = 2.5
     else:
         try:
             step = float(text.replace(',', '.'))
         except ValueError:
-            await update.message.reply_text('Нужно число.')
+            await show(update, context, 'Нужно число.')
+            return NEW_STEP
+        if step <= 0:
+            await show(update, context, 'Шаг веса должен быть больше нуля.')
             return NEW_STEP
     context.user_data['new_exercise']['weight_step'] = step
-    await update.message.reply_text('Настройки тренажёра (или -):')
+    await show(update, context, 'Настройки или <code>-</code>:')
     return NEW_SETTINGS
 
 
@@ -630,19 +1156,21 @@ async def new_settings(update: Update, context: ContextTypes.DEFAULT_TYPE) -> in
             kwargs['weight_type'] = payload.get('weight_type') or NORMAL
             kwargs['weight_step'] = payload.get('weight_step')
         db.add_exercise(**kwargs)
-        await update.message.reply_text(
-            f"Тренажёр '{payload['name']}' добавлен.",
-            reply_markup=exercises_keyboard(db),
-        )
-        return CHOOSE_EXERCISE
     except Exception as exc:
-        await update.message.reply_text(f'Ошибка: {exc}')
+        logger.exception('Failed to add exercise')
+        await show(update, context, humanize_error(exc))
         return MENU
+    await show(
+        update, context,
+        f"Тренажёр <b>{esc(payload['name'])}</b> добавлен.",
+        exercises_keyboard(db),
+    )
+    return CHOOSE_EXERCISE
 
 
 async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     context.user_data.clear()
-    await update.message.reply_text('Отменено. /start чтобы начать снова.')
+    await show(update, context, 'Отменено. /start чтобы начать снова.')
     return ConversationHandler.END
 
 
@@ -652,19 +1180,30 @@ def build_application() -> Application:
         raise RuntimeError('TELEGRAM_BOT_TOKEN is not set')
 
     application = Application.builder().token(token).build()
-
     conversation = ConversationHandler(
         entry_points=[CommandHandler('start', cmd_start)],
         states={
             MENU: [CallbackQueryHandler(menu_callback)],
             CHOOSE_EXERCISE: [CallbackQueryHandler(choose_exercise)],
-            SET_WEIGHT: [MessageHandler(filters.TEXT & ~filters.COMMAND, receive_weight)],
-            SET_REPS: [MessageHandler(filters.TEXT & ~filters.COMMAND, receive_reps)],
+            SET_WEIGHT: [
+                CallbackQueryHandler(on_weight_choice, pattern=r'^(w|t):|^back_after$|^settings$'),
+                MessageHandler(filters.TEXT & ~filters.COMMAND, receive_weight),
+            ],
+            SET_REPS: [
+                CallbackQueryHandler(on_reps_choice, pattern=r'^(r|s):|^back_weight$'),
+                MessageHandler(filters.TEXT & ~filters.COMMAND, receive_reps),
+            ],
             SET_FEELING: [
-                CallbackQueryHandler(receive_feeling_callback, pattern=r'^feel:'),
+                CallbackQueryHandler(receive_feeling_callback, pattern=r'^feel:|^back_reps$'),
                 MessageHandler(filters.TEXT & ~filters.COMMAND, receive_feeling_text),
             ],
-            EDIT_SETTINGS: [MessageHandler(filters.TEXT & ~filters.COMMAND, edit_settings)],
+            SETTINGS: [CallbackQueryHandler(settings_callback, pattern=r'^cfg')],
+            SETTING_NAME: [MessageHandler(filters.TEXT & ~filters.COMMAND, setting_name)],
+            SETTING_VALUE: [
+                CallbackQueryHandler(setting_value_callback, pattern=r'^cfg'),
+                MessageHandler(filters.TEXT & ~filters.COMMAND, setting_value_text),
+            ],
+            HISTORY: [CallbackQueryHandler(history_callback)],
             NEW_NAME: [MessageHandler(filters.TEXT & ~filters.COMMAND, new_name)],
             NEW_ALIAS: [MessageHandler(filters.TEXT & ~filters.COMMAND, new_alias)],
             NEW_TYPE: [CallbackQueryHandler(new_type, pattern=r'^type:')],

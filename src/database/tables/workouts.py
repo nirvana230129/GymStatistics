@@ -74,10 +74,6 @@ class SetRecord:
         )
 
 
-# Backward-compatible alias used by older imports/tests during transition.
-Workout = SetRecord
-
-
 class WorkoutsTable(Table):
     """
     `Workouts` table: one row per set or cardio interval.
@@ -150,6 +146,21 @@ class WorkoutsTable(Table):
             (schedule_id,),
         )
         return self._cursor.fetchone()[0]
+
+    def next_position(self, schedule_id: int) -> int:
+        self._cursor.execute(
+            "SELECT COALESCE(MAX(position), -1) + 1 FROM Workouts WHERE schedule_id = ?;",
+            (schedule_id,),
+        )
+        return self._cursor.fetchone()[0]
+
+    def get_set(self, set_id: int) -> tuple | None:
+        self._cursor.execute("""--sql
+            SELECT id, schedule_id, feeling, position, weight, repetitions, time, speed, units
+            FROM Workouts
+            WHERE id = ?;
+        """, (set_id,))
+        return self._cursor.fetchone()
 
     def update_set(
         self,
