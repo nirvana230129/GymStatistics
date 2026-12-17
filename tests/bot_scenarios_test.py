@@ -259,8 +259,12 @@ class TestRepsAndSame:
         assert state == SET_FEELING
         assert context.user_data['draft_weight'] == 40.0
         assert context.user_data['draft_reps'] == 10
-        assert 'Ощущение' in captured['text']
+        assert 'Как прошло' in captured['text']
+        assert 'могу ещё' in captured['text']
         flat = [button for row in captured['markup'].inline_keyboard for button in row]
-        assert {button.callback_data for button in flat if button.callback_data.startswith('feel:')} == {
+        feel_buttons = [button for button in flat if button.callback_data.startswith('feel:')]
+        assert {button.callback_data for button in feel_buttons} == {
             'feel:1', 'feel:2', 'feel:3', 'feel:4', 'feel:5',
         }
+        assert all(any(ch.isdigit() for ch in button.text) for button in feel_buttons)
+        assert any('😎' in button.text for button in feel_buttons)

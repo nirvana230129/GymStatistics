@@ -1,0 +1,5865 @@
+{
+  "version": 1,
+  "format": "gymstatistics-backup",
+  "exported_at": "2026-12-18T00:47:13",
+  "notes": "Канонический бэкап: упражнения + закрытые сессии с подходами. Человекочитаемый исходник — GymStatistics_history_final_dates.txt. Плюс сессия 2025-02-25 из прежней БД (её нет в файле истории).",
+  "exercises": [
+    {
+      "name": "Wide Pull Up",
+      "alias": "Подтягивания широкие",
+      "target_muscle_group": "Back",
+      "exercise_type": "strength",
+      "weight_type": "assisted"
+    },
+    {
+      "name": "Neutral Pull Up",
+      "alias": "Подтягивания узкие",
+      "target_muscle_group": "Arms (Biceps)",
+      "exercise_type": "strength",
+      "weight_type": "assisted"
+    },
+    {
+      "name": "Leg Extension",
+      "alias": "Ноги снизу вверх",
+      "target_muscle_group": "Legs (Quadriceps)",
+      "exercise_type": "strength",
+      "weight_type": "normal"
+    },
+    {
+      "name": "Seated Leg Curl",
+      "alias": "Ноги спереди вниз",
+      "target_muscle_group": "Legs (Hamstrings)",
+      "exercise_type": "strength",
+      "weight_type": "normal"
+    },
+    {
+      "name": "Pec Deck",
+      "alias": "Соку бачи вира",
+      "target_muscle_group": "Chest",
+      "exercise_type": "strength",
+      "weight_type": "normal"
+    },
+    {
+      "name": "Cable Rope Pushdown",
+      "alias": "Висюля",
+      "target_muscle_group": "Arms (Triceps)",
+      "exercise_type": "strength",
+      "weight_type": "normal"
+    },
+    {
+      "name": "Chest Press Machine",
+      "alias": "От сердца к солнцу",
+      "target_muscle_group": "Chest",
+      "exercise_type": "strength",
+      "weight_type": "normal"
+    },
+    {
+      "name": "Treadmill",
+      "alias": "Дорожка",
+      "target_muscle_group": "Legs",
+      "exercise_type": "cardio",
+      "weight_type": null
+    },
+    {
+      "name": "Deltoid Machine",
+      "alias": "Дельта",
+      "target_muscle_group": "Shoulders",
+      "exercise_type": "strength",
+      "weight_type": "normal"
+    },
+    {
+      "name": "Wide Grip Lat Pulldown",
+      "alias": "Спина",
+      "target_muscle_group": "Back",
+      "exercise_type": "strength",
+      "weight_type": "normal"
+    },
+    {
+      "name": "Barbell Curl",
+      "alias": "Хабибцепц",
+      "target_muscle_group": "Arms (Biceps)",
+      "exercise_type": "strength",
+      "weight_type": "normal"
+    }
+  ],
+  "sessions": [
+    {
+      "date": "2025-02-25",
+      "status": "closed",
+      "date_note": "До файла истории; сохранено из прежней БД",
+      "entries": [
+        {
+          "exercise": "Wide Pull Up",
+          "sets": [
+            {
+              "weight": 14.0,
+              "repetitions": 10,
+              "feeling": 4,
+              "units": "kg"
+            }
+          ]
+        },
+        {
+          "exercise": "Neutral Pull Up",
+          "sets": [
+            {
+              "weight": 0.0,
+              "repetitions": 7,
+              "feeling": 4,
+              "units": "kg"
+            }
+          ]
+        },
+        {
+          "exercise": "Seated Leg Curl",
+          "sets": [
+            {
+              "weight": 40.0,
+              "repetitions": 10,
+              "feeling": 5,
+              "units": "kg"
+            },
+            {
+              "weight": 40.0,
+              "repetitions": 10,
+              "feeling": 5,
+              "units": "kg"
+            },
+            {
+              "weight": 40.0,
+              "repetitions": 10,
+              "feeling": 5,
+              "units": "kg"
+            }
+          ]
+        },
+        {
+          "exercise": "Pec Deck",
+          "sets": [
+            {
+              "weight": 20.0,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 20.0,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 20.0,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ]
+        },
+        {
+          "exercise": "Cable Rope Pushdown",
+          "sets": [
+            {
+              "weight": 10.0,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 10.0,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 10.0,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2025-03-11",
+      "status": "closed",
+      "date_note": null,
+      "source": "Тренировка 01",
+      "entries": [
+        {
+          "exercise": "Wide Pull Up",
+          "sets": [
+            {
+              "weight": 14.0,
+              "repetitions": 9,
+              "feeling": 4,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 14
+            }
+          ]
+        },
+        {
+          "exercise": "Neutral Pull Up",
+          "sets": [
+            {
+              "weight": 0.0,
+              "repetitions": 7,
+              "feeling": 4,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Leg Extension",
+          "sets": [
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 5,
+              "units": "kg"
+            },
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 5,
+              "units": "kg"
+            },
+            {
+              "weight": 42.5,
+              "repetitions": 10,
+              "feeling": 5,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 1
+            },
+            {
+              "name": "сиденье",
+              "value": 2
+            },
+            {
+              "name": "голеностоп",
+              "value": 2
+            }
+          ]
+        },
+        {
+          "exercise": "Pec Deck",
+          "sets": [
+            {
+              "weight": 20,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 22.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 22.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "exercise": "Cable Rope Pushdown",
+          "sets": [
+            {
+              "weight": 10,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 12.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 12.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Chest Press Machine",
+          "sets": [
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "стул",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Treadmill",
+          "sets": [
+            {
+              "time": 180,
+              "speed": 5.5,
+              "feeling": 5,
+              "units": "kph"
+            },
+            {
+              "time": 90,
+              "speed": 6,
+              "feeling": 5,
+              "units": "kph"
+            },
+            {
+              "time": 120,
+              "speed": 8.5,
+              "feeling": 5,
+              "units": "kph"
+            },
+            {
+              "time": 90,
+              "speed": 6,
+              "feeling": 5,
+              "units": "kph"
+            },
+            {
+              "time": 300,
+              "speed": 5.5,
+              "feeling": 5,
+              "units": "kph"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Deltoid Machine",
+          "sets": [
+            {
+              "weight": 32.5,
+              "repetitions": 10,
+              "feeling": 5,
+              "units": "kg"
+            },
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 5,
+              "units": "kg"
+            },
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 5,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 6
+            },
+            {
+              "name": "ручка",
+              "value": "минимум"
+            }
+          ]
+        },
+        {
+          "exercise": "Wide Grip Lat Pulldown",
+          "sets": [
+            {
+              "weight": 30,
+              "repetitions": 10,
+              "feeling": null,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Barbell Curl",
+          "sets": [
+            {
+              "weight": 2.5,
+              "repetitions": 10,
+              "feeling": null,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        }
+      ]
+    },
+    {
+      "date": "2025-03-21",
+      "status": "closed",
+      "date_note": null,
+      "source": "Тренировка 02",
+      "entries": [
+        {
+          "exercise": "Wide Pull Up",
+          "sets": [
+            {
+              "weight": 14.0,
+              "repetitions": 10,
+              "feeling": 4,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 14
+            }
+          ]
+        },
+        {
+          "exercise": "Neutral Pull Up",
+          "sets": [
+            {
+              "weight": 0.0,
+              "repetitions": 7,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Leg Extension",
+          "sets": [
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 42.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 42.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 1
+            },
+            {
+              "name": "сиденье",
+              "value": 2
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Pec Deck",
+          "sets": [
+            {
+              "weight": 22.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "exercise": "Cable Rope Pushdown",
+          "sets": [
+            {
+              "weight": 10,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 12.5,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 12.5,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Seated Leg Curl",
+          "sets": [
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 2
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Chest Press Machine",
+          "sets": [
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "стул",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Treadmill",
+          "sets": [
+            {
+              "time": 180,
+              "speed": 5.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 90,
+              "speed": 6,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 120,
+              "speed": 8.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 90,
+              "speed": 6,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 300,
+              "speed": 5.5,
+              "feeling": 4,
+              "units": "kph"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Deltoid Machine",
+          "sets": [
+            {
+              "weight": 32.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 6
+            },
+            {
+              "name": "ручка",
+              "value": "минимум"
+            }
+          ]
+        },
+        {
+          "exercise": "Wide Grip Lat Pulldown",
+          "sets": [
+            {
+              "weight": 25,
+              "repetitions": 10,
+              "feeling": 4,
+              "units": "kg"
+            },
+            {
+              "weight": 30,
+              "repetitions": 10,
+              "feeling": 4,
+              "units": "kg"
+            },
+            {
+              "weight": 30,
+              "repetitions": 10,
+              "feeling": 4,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ноги",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Barbell Curl",
+          "sets": [
+            {
+              "weight": 2.5,
+              "repetitions": 10,
+              "feeling": 4,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        }
+      ]
+    },
+    {
+      "date": "2025-03-27",
+      "status": "closed",
+      "date_note": null,
+      "source": "Тренировка 03",
+      "entries": [
+        {
+          "exercise": "Wide Pull Up",
+          "sets": [
+            {
+              "weight": 14.0,
+              "repetitions": 10,
+              "feeling": 5,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 14
+            }
+          ]
+        },
+        {
+          "exercise": "Neutral Pull Up",
+          "sets": [
+            {
+              "weight": 0.0,
+              "repetitions": 6,
+              "feeling": 4,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Leg Extension",
+          "sets": [
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 42.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 42.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 1
+            },
+            {
+              "name": "сиденье",
+              "value": 2
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Pec Deck",
+          "sets": [
+            {
+              "weight": 22.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 22.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 25,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "exercise": "Cable Rope Pushdown",
+          "sets": [
+            {
+              "weight": 10,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 12.5,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 12.5,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Seated Leg Curl",
+          "sets": [
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 2
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Chest Press Machine",
+          "sets": [
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "стул",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Treadmill",
+          "sets": [
+            {
+              "time": 180,
+              "speed": 5.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 90,
+              "speed": 6,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 120,
+              "speed": 8.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 90,
+              "speed": 6,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 300,
+              "speed": 5.5,
+              "feeling": 4,
+              "units": "kph"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Deltoid Machine",
+          "sets": [
+            {
+              "weight": 32.5,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 6
+            },
+            {
+              "name": "ручка",
+              "value": "минимум"
+            }
+          ]
+        },
+        {
+          "exercise": "Wide Grip Lat Pulldown",
+          "sets": [
+            {
+              "weight": 30,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ноги",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Barbell Curl",
+          "sets": [
+            {
+              "weight": 2.5,
+              "repetitions": 10,
+              "feeling": 4,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        }
+      ]
+    },
+    {
+      "date": "2025-04-02",
+      "status": "closed",
+      "date_note": null,
+      "source": "Тренировка 04",
+      "entries": [
+        {
+          "exercise": "Wide Pull Up",
+          "sets": [
+            {
+              "weight": 14.0,
+              "repetitions": 10,
+              "feeling": 5,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 14
+            }
+          ]
+        },
+        {
+          "exercise": "Neutral Pull Up",
+          "sets": [
+            {
+              "weight": 0.0,
+              "repetitions": 7,
+              "feeling": 5,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Pec Deck",
+          "sets": [
+            {
+              "weight": 22.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 25,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 25,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "exercise": "Leg Extension",
+          "sets": [
+            {
+              "weight": 42.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 1
+            },
+            {
+              "name": "сиденье",
+              "value": 2
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Chest Press Machine",
+          "sets": [
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "стул",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Cable Rope Pushdown",
+          "sets": [
+            {
+              "weight": 10,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 12.5,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 12.5,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Seated Leg Curl",
+          "sets": [
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 2
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Deltoid Machine",
+          "sets": [
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 6
+            },
+            {
+              "name": "ручка",
+              "value": "минимум"
+            }
+          ]
+        },
+        {
+          "exercise": "Treadmill",
+          "sets": [
+            {
+              "time": 180,
+              "speed": 5.5,
+              "feeling": 3,
+              "units": "kph"
+            },
+            {
+              "time": 90,
+              "speed": 6,
+              "feeling": 3,
+              "units": "kph"
+            },
+            {
+              "time": 120,
+              "speed": 8.5,
+              "feeling": 3,
+              "units": "kph"
+            },
+            {
+              "time": 90,
+              "speed": 6,
+              "feeling": 3,
+              "units": "kph"
+            },
+            {
+              "time": 300,
+              "speed": 5.5,
+              "feeling": 3,
+              "units": "kph"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Barbell Curl",
+          "sets": [
+            {
+              "weight": 2.5,
+              "repetitions": 10,
+              "feeling": 4,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Wide Grip Lat Pulldown",
+          "sets": [
+            {
+              "weight": 30,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ноги",
+              "value": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2025-04-06",
+      "status": "closed",
+      "date_note": null,
+      "source": "Тренировка 05",
+      "entries": [
+        {
+          "exercise": "Wide Pull Up",
+          "sets": [
+            {
+              "weight": 14.0,
+              "repetitions": 8,
+              "feeling": 4,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 14
+            }
+          ]
+        },
+        {
+          "exercise": "Neutral Pull Up",
+          "sets": [
+            {
+              "weight": 0.0,
+              "repetitions": 6,
+              "feeling": 4,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Pec Deck",
+          "sets": [
+            {
+              "weight": 25,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "exercise": "Leg Extension",
+          "sets": [
+            {
+              "weight": 42.5,
+              "repetitions": 10,
+              "feeling": 4,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 1
+            },
+            {
+              "name": "сиденье",
+              "value": 2
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Chest Press Machine",
+          "sets": [
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "стул",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Cable Rope Pushdown",
+          "sets": [
+            {
+              "weight": 10,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 12.5,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 12.5,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Seated Leg Curl",
+          "sets": [
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 2
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Deltoid Machine",
+          "sets": [
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 6
+            },
+            {
+              "name": "ручка",
+              "value": "минимум"
+            }
+          ]
+        },
+        {
+          "exercise": "Treadmill",
+          "sets": [
+            {
+              "time": 180,
+              "speed": 5.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 90,
+              "speed": 6,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 120,
+              "speed": 8.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 90,
+              "speed": 6,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 300,
+              "speed": 5.5,
+              "feeling": 4,
+              "units": "kph"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Wide Grip Lat Pulldown",
+          "sets": [
+            {
+              "weight": 30,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ноги",
+              "value": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2025-04-08",
+      "status": "closed",
+      "date_note": null,
+      "source": "Тренировка 06",
+      "entries": [
+        {
+          "exercise": "Wide Pull Up",
+          "sets": [
+            {
+              "weight": 7.0,
+              "repetitions": 2,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Neutral Pull Up",
+          "sets": [
+            {
+              "weight": 0.0,
+              "repetitions": 5,
+              "feeling": 4,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Pec Deck",
+          "sets": [
+            {
+              "weight": 25,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "exercise": "Leg Extension",
+          "sets": [
+            {
+              "weight": 42.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 1
+            },
+            {
+              "name": "сиденье",
+              "value": 2
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Chest Press Machine",
+          "sets": [
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "стул",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Cable Rope Pushdown",
+          "sets": [
+            {
+              "weight": 10,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 12.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 12.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Seated Leg Curl",
+          "sets": [
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 2
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Deltoid Machine",
+          "sets": [
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 4,
+              "units": "kg"
+            },
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 4,
+              "units": "kg"
+            },
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 4,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 6
+            },
+            {
+              "name": "ручка",
+              "value": "минимум"
+            }
+          ]
+        },
+        {
+          "exercise": "Treadmill",
+          "sets": [
+            {
+              "time": 240,
+              "speed": 5.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 90,
+              "speed": 6,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 150,
+              "speed": 8.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 90,
+              "speed": 6,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 300,
+              "speed": 5.5,
+              "feeling": 4,
+              "units": "kph"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Barbell Curl",
+          "sets": [
+            {
+              "weight": 2.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 2.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 3.75,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Wide Grip Lat Pulldown",
+          "sets": [
+            {
+              "weight": 30,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ноги",
+              "value": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2025-04-12",
+      "status": "closed",
+      "date_note": null,
+      "source": "Тренировка 07",
+      "entries": [
+        {
+          "exercise": "Wide Pull Up",
+          "sets": [
+            {
+              "weight": 7.0,
+              "repetitions": 5,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Neutral Pull Up",
+          "sets": [
+            {
+              "weight": 0.0,
+              "repetitions": 6,
+              "feeling": 4,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Pec Deck",
+          "sets": [
+            {
+              "weight": 25,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "exercise": "Leg Extension",
+          "sets": [
+            {
+              "weight": 42.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 1
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Chest Press Machine",
+          "sets": [
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "стул",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Cable Rope Pushdown",
+          "sets": [
+            {
+              "weight": 10,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 12.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 12.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Seated Leg Curl",
+          "sets": [
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 2
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Deltoid Machine",
+          "sets": [
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 4,
+              "units": "kg"
+            },
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 4,
+              "units": "kg"
+            },
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 4,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 6
+            },
+            {
+              "name": "ручка",
+              "value": "минимум"
+            }
+          ]
+        },
+        {
+          "exercise": "Treadmill",
+          "sets": [
+            {
+              "time": 180,
+              "speed": 5.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 120,
+              "speed": 6,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 180,
+              "speed": 8.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 120,
+              "speed": 6,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 300,
+              "speed": 5.5,
+              "feeling": 4,
+              "units": "kph"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Wide Grip Lat Pulldown",
+          "sets": [
+            {
+              "weight": 30,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ноги",
+              "value": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2025-04-17",
+      "status": "closed",
+      "date_note": null,
+      "source": "Тренировка 08",
+      "entries": [
+        {
+          "exercise": "Cable Rope Pushdown",
+          "sets": [
+            {
+              "weight": 10,
+              "repetitions": 10,
+              "feeling": 4,
+              "units": "kg"
+            },
+            {
+              "weight": 12.5,
+              "repetitions": 10,
+              "feeling": 4,
+              "units": "kg"
+            },
+            {
+              "weight": 12.5,
+              "repetitions": 10,
+              "feeling": 4,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Wide Pull Up",
+          "sets": [
+            {
+              "weight": 7.0,
+              "repetitions": 6,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Neutral Pull Up",
+          "sets": [
+            {
+              "weight": 0.0,
+              "repetitions": 6,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Leg Extension",
+          "sets": [
+            {
+              "weight": 42.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 1
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Pec Deck",
+          "sets": [
+            {
+              "weight": 25,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "exercise": "Deltoid Machine",
+          "sets": [
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 6
+            },
+            {
+              "name": "ручка",
+              "value": "минимум"
+            }
+          ]
+        },
+        {
+          "exercise": "Seated Leg Curl",
+          "sets": [
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 2
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Chest Press Machine",
+          "sets": [
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "стул",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Treadmill",
+          "sets": [
+            {
+              "time": 180,
+              "speed": 5.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 120,
+              "speed": 6,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 180,
+              "speed": 8.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 120,
+              "speed": 6,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 300,
+              "speed": 5.5,
+              "feeling": 4,
+              "units": "kph"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Barbell Curl",
+          "sets": [
+            {
+              "weight": 2.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 2.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 3.75,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        }
+      ]
+    },
+    {
+      "date": "2025-04-22",
+      "status": "closed",
+      "date_note": null,
+      "source": "Тренировка 09",
+      "entries": [
+        {
+          "exercise": "Wide Pull Up",
+          "sets": [
+            {
+              "weight": 7.0,
+              "repetitions": 7,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Neutral Pull Up",
+          "sets": [
+            {
+              "weight": 0.0,
+              "repetitions": 7,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Pec Deck",
+          "sets": [
+            {
+              "weight": 25,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "exercise": "Leg Extension",
+          "sets": [
+            {
+              "weight": 42.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 1
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Cable Rope Pushdown",
+          "sets": [
+            {
+              "weight": 12.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Seated Leg Curl",
+          "sets": [
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 42.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 42.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 2
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Chest Press Machine",
+          "sets": [
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "стул",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Deltoid Machine",
+          "sets": [
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 6
+            },
+            {
+              "name": "ручка",
+              "value": "минимум"
+            }
+          ]
+        },
+        {
+          "exercise": "Treadmill",
+          "sets": [
+            {
+              "time": 180,
+              "speed": 5.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 120,
+              "speed": 6,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 180,
+              "speed": 8.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 120,
+              "speed": 6,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 300,
+              "speed": 5.5,
+              "feeling": 4,
+              "units": "kph"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Barbell Curl",
+          "sets": [
+            {
+              "weight": 2.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 2.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 3.75,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Wide Grip Lat Pulldown",
+          "sets": [
+            {
+              "weight": 30,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 30,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ноги",
+              "value": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2025-05-03",
+      "status": "closed",
+      "date_note": null,
+      "source": "Тренировка 10",
+      "entries": [
+        {
+          "exercise": "Wide Pull Up",
+          "sets": [
+            {
+              "weight": 7.0,
+              "repetitions": 7,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Neutral Pull Up",
+          "sets": [
+            {
+              "weight": 0.0,
+              "repetitions": 7,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Cable Rope Pushdown",
+          "sets": [
+            {
+              "weight": 12.5,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Pec Deck",
+          "sets": [
+            {
+              "weight": 25,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "exercise": "Seated Leg Curl",
+          "sets": [
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 42.5,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 2
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Chest Press Machine",
+          "sets": [
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "стул",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Leg Extension",
+          "sets": [
+            {
+              "weight": 42.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 1
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2025-07-04",
+      "status": "closed",
+      "date_note": null,
+      "source": "Тренировка 11",
+      "entries": [
+        {
+          "exercise": "Wide Pull Up",
+          "sets": [
+            {
+              "weight": 7.0,
+              "repetitions": 5,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Neutral Pull Up",
+          "sets": [
+            {
+              "weight": 0.0,
+              "repetitions": 6,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Cable Rope Pushdown",
+          "sets": [
+            {
+              "weight": 10,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 12.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 12.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Chest Press Machine",
+          "sets": [
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "стул",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Seated Leg Curl",
+          "sets": [
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 2
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Deltoid Machine",
+          "sets": [
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 6
+            },
+            {
+              "name": "ручка",
+              "value": "минимум"
+            }
+          ]
+        },
+        {
+          "exercise": "Pec Deck",
+          "sets": [
+            {
+              "weight": 22.5,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 25,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 25,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "exercise": "Leg Extension",
+          "sets": [
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 42.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 1
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2025-07-08",
+      "status": "closed",
+      "date_note": null,
+      "source": "Тренировка 12",
+      "entries": [
+        {
+          "exercise": "Wide Pull Up",
+          "sets": [
+            {
+              "weight": 7.0,
+              "repetitions": 6,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Neutral Pull Up",
+          "sets": [
+            {
+              "weight": 0.0,
+              "repetitions": 5,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Cable Rope Pushdown",
+          "sets": [
+            {
+              "weight": 10,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 12.5,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 12.5,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Wide Grip Lat Pulldown",
+          "sets": [
+            {
+              "weight": 30,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 30,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ноги",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Seated Leg Curl",
+          "sets": [
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 2
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Chest Press Machine",
+          "sets": [
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "стул",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Pec Deck",
+          "sets": [
+            {
+              "weight": 22.5,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 25,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 25,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "exercise": "Treadmill",
+          "sets": [
+            {
+              "time": 180,
+              "speed": 5.5,
+              "feeling": 3,
+              "units": "kph"
+            },
+            {
+              "time": 120,
+              "speed": 6.5,
+              "feeling": 3,
+              "units": "kph"
+            },
+            {
+              "time": 120,
+              "speed": 8.5,
+              "feeling": 3,
+              "units": "kph"
+            },
+            {
+              "time": 120,
+              "speed": 6,
+              "feeling": 3,
+              "units": "kph"
+            },
+            {
+              "time": 180,
+              "speed": 5.5,
+              "feeling": 3,
+              "units": "kph"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Deltoid Machine",
+          "sets": [
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 6
+            },
+            {
+              "name": "ручка",
+              "value": "минимум"
+            }
+          ]
+        },
+        {
+          "exercise": "Leg Extension",
+          "sets": [
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 42.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 1
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2025-07-22",
+      "status": "closed",
+      "date_note": null,
+      "source": "Тренировка 13",
+      "entries": [
+        {
+          "exercise": "Wide Pull Up",
+          "sets": [
+            {
+              "weight": 7.0,
+              "repetitions": 7,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Neutral Pull Up",
+          "sets": [
+            {
+              "weight": 0.0,
+              "repetitions": 5,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Chest Press Machine",
+          "sets": [
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "стул",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Seated Leg Curl",
+          "sets": [
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 2
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Pec Deck",
+          "sets": [
+            {
+              "weight": 22.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 25,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 25,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "exercise": "Cable Rope Pushdown",
+          "sets": [
+            {
+              "weight": 10,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 12.5,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 12.5,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Treadmill",
+          "sets": [
+            {
+              "time": 180,
+              "speed": 5.5,
+              "feeling": 3,
+              "units": "kph"
+            },
+            {
+              "time": 120,
+              "speed": 6.5,
+              "feeling": 3,
+              "units": "kph"
+            },
+            {
+              "time": 120,
+              "speed": 8.5,
+              "feeling": 3,
+              "units": "kph"
+            },
+            {
+              "time": 120,
+              "speed": 6,
+              "feeling": 3,
+              "units": "kph"
+            },
+            {
+              "time": 180,
+              "speed": 5.5,
+              "feeling": 3,
+              "units": "kph"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Wide Grip Lat Pulldown",
+          "sets": [
+            {
+              "weight": 30,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 30,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ноги",
+              "value": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2025-07-30",
+      "status": "closed",
+      "date_note": null,
+      "source": "Тренировка 14",
+      "entries": [
+        {
+          "exercise": "Wide Pull Up",
+          "sets": [
+            {
+              "weight": 7.0,
+              "repetitions": 7,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Neutral Pull Up",
+          "sets": [
+            {
+              "weight": 0.0,
+              "repetitions": 5,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Cable Rope Pushdown",
+          "sets": [
+            {
+              "weight": 10,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 12.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 12.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Seated Leg Curl",
+          "sets": [
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 2
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Pec Deck",
+          "sets": [
+            {
+              "weight": 22.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 25,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 25,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "exercise": "Chest Press Machine",
+          "sets": [
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "стул",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Leg Extension",
+          "sets": [
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 42.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 1
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Deltoid Machine",
+          "sets": [
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 6
+            },
+            {
+              "name": "ручка",
+              "value": "минимум"
+            }
+          ]
+        },
+        {
+          "exercise": "Treadmill",
+          "sets": [
+            {
+              "time": 240,
+              "speed": 5.5,
+              "feeling": 3,
+              "units": "kph"
+            },
+            {
+              "time": 120,
+              "speed": 6.5,
+              "feeling": 3,
+              "units": "kph"
+            },
+            {
+              "time": 150,
+              "speed": 8.5,
+              "feeling": 3,
+              "units": "kph"
+            },
+            {
+              "time": 120,
+              "speed": 6,
+              "feeling": 3,
+              "units": "kph"
+            },
+            {
+              "time": 300,
+              "speed": 5.5,
+              "feeling": 3,
+              "units": "kph"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Wide Grip Lat Pulldown",
+          "sets": [
+            {
+              "weight": 30,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ноги",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Barbell Curl",
+          "sets": [
+            {
+              "weight": 2.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        }
+      ]
+    },
+    {
+      "date": "2026-06-03",
+      "status": "closed",
+      "date_note": null,
+      "source": "Тренировка 15",
+      "entries": [
+        {
+          "exercise": "Wide Pull Up",
+          "sets": [
+            {
+              "weight": 14.0,
+              "repetitions": 8,
+              "feeling": 4,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 14
+            }
+          ]
+        },
+        {
+          "exercise": "Neutral Pull Up",
+          "sets": [
+            {
+              "weight": 0.0,
+              "repetitions": 3,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Leg Extension",
+          "sets": [
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 1
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Pec Deck",
+          "sets": [
+            {
+              "weight": 22.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "exercise": "Seated Leg Curl",
+          "sets": [
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 2
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Chest Press Machine",
+          "sets": [
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "стул",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Cable Rope Pushdown",
+          "sets": [
+            {
+              "weight": 10,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Treadmill",
+          "sets": [
+            {
+              "time": 240,
+              "speed": 5.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 120,
+              "speed": 6.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 150,
+              "speed": 8.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 120,
+              "speed": 6,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 300,
+              "speed": 5.5,
+              "feeling": 4,
+              "units": "kph"
+            }
+          ],
+          "settings": []
+        }
+      ]
+    },
+    {
+      "date": "2026-06-10",
+      "status": "closed",
+      "date_note": null,
+      "source": "Тренировка 16",
+      "entries": [
+        {
+          "exercise": "Wide Pull Up",
+          "sets": [
+            {
+              "weight": 14.0,
+              "repetitions": 7,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 14
+            }
+          ]
+        },
+        {
+          "exercise": "Neutral Pull Up",
+          "sets": [
+            {
+              "weight": 0.0,
+              "repetitions": 2,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Seated Leg Curl",
+          "sets": [
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 2
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Pec Deck",
+          "sets": [
+            {
+              "weight": 22.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 22.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 25,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "exercise": "Chest Press Machine",
+          "sets": [
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "стул",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Leg Extension",
+          "sets": [
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 1
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Deltoid Machine",
+          "sets": [
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 6
+            },
+            {
+              "name": "ручка",
+              "value": "минимум"
+            }
+          ]
+        },
+        {
+          "exercise": "Wide Grip Lat Pulldown",
+          "sets": [
+            {
+              "weight": 30,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ноги",
+              "value": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-06-18",
+      "status": "closed",
+      "date_note": null,
+      "source": "Тренировка 17",
+      "entries": [
+        {
+          "exercise": "Wide Pull Up",
+          "sets": [
+            {
+              "weight": 7.0,
+              "repetitions": 6,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Neutral Pull Up",
+          "sets": [
+            {
+              "weight": 0.0,
+              "repetitions": 4,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Seated Leg Curl",
+          "sets": [
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 2
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Pec Deck",
+          "sets": [
+            {
+              "weight": 22.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 25,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 25,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "exercise": "Chest Press Machine",
+          "sets": [
+            {
+              "weight": 30,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "стул",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Leg Extension",
+          "sets": [
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 1
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Wide Grip Lat Pulldown",
+          "sets": [
+            {
+              "weight": 30,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ноги",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Cable Rope Pushdown",
+          "sets": [
+            {
+              "weight": 10,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Treadmill",
+          "sets": [
+            {
+              "time": 240,
+              "speed": 5.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 180,
+              "speed": 6.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 180,
+              "speed": 8.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 120,
+              "speed": 6,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 480,
+              "speed": 5.5,
+              "feeling": 4,
+              "units": "kph"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Barbell Curl",
+          "sets": [
+            {
+              "weight": 2.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Deltoid Machine",
+          "sets": [
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 6
+            },
+            {
+              "name": "ручка",
+              "value": "минимум"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-06-26",
+      "status": "closed",
+      "date_note": null,
+      "source": "Тренировка 18",
+      "entries": [
+        {
+          "exercise": "Wide Pull Up",
+          "sets": [
+            {
+              "weight": 7.0,
+              "repetitions": 5,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Neutral Pull Up",
+          "sets": [
+            {
+              "weight": 0.0,
+              "repetitions": 2,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Pec Deck",
+          "sets": [
+            {
+              "weight": 22.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 25,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 25,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "exercise": "Seated Leg Curl",
+          "sets": [
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 2
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Chest Press Machine",
+          "sets": [
+            {
+              "weight": 30,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 32.5,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 32.5,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "стул",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Wide Grip Lat Pulldown",
+          "sets": [
+            {
+              "weight": 30,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ноги",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Leg Extension",
+          "sets": [
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 1
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Cable Rope Pushdown",
+          "sets": [
+            {
+              "weight": 10,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 10,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 10.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Treadmill",
+          "sets": [
+            {
+              "time": 240,
+              "speed": 5.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 180,
+              "speed": 6.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 180,
+              "speed": 8.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 120,
+              "speed": 6,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 480,
+              "speed": 5.5,
+              "feeling": 4,
+              "units": "kph"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Deltoid Machine",
+          "sets": [
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 6
+            },
+            {
+              "name": "ручка",
+              "value": "минимум"
+            }
+          ]
+        },
+        {
+          "exercise": "Barbell Curl",
+          "sets": [
+            {
+              "weight": 2.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-04",
+      "status": "closed",
+      "date_note": null,
+      "source": "Тренировка 19",
+      "entries": [
+        {
+          "exercise": "Wide Pull Up",
+          "sets": [
+            {
+              "weight": 7.0,
+              "repetitions": 2,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Neutral Pull Up",
+          "sets": [
+            {
+              "weight": 0.0,
+              "repetitions": 2,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Seated Leg Curl",
+          "sets": [
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 2
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Chest Press Machine",
+          "sets": [
+            {
+              "weight": 30,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 32.5,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 32.5,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "стул",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Pec Deck",
+          "sets": [
+            {
+              "weight": 22.5,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 20,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 20,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "exercise": "Cable Rope Pushdown",
+          "sets": [
+            {
+              "weight": 10,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 10,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 10,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Leg Extension",
+          "sets": [
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 1
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Wide Grip Lat Pulldown",
+          "sets": [
+            {
+              "weight": 30,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ноги",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Treadmill",
+          "sets": [
+            {
+              "time": 240,
+              "speed": 5.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 180,
+              "speed": 6.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 180,
+              "speed": 8.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 120,
+              "speed": 6,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 480,
+              "speed": 5.5,
+              "feeling": 4,
+              "units": "kph"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Deltoid Machine",
+          "sets": [
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 6
+            },
+            {
+              "name": "ручка",
+              "value": "минимум"
+            }
+          ]
+        },
+        {
+          "exercise": "Barbell Curl",
+          "sets": [
+            {
+              "weight": 2.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-07",
+      "status": "closed",
+      "date_note": null,
+      "source": "Тренировка 20",
+      "entries": [
+        {
+          "exercise": "Wide Pull Up",
+          "sets": [
+            {
+              "weight": 14.0,
+              "repetitions": 7,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 7.0,
+              "repetitions": 1,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Neutral Pull Up",
+          "sets": [
+            {
+              "weight": 0.0,
+              "repetitions": 4,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Chest Press Machine",
+          "sets": [
+            {
+              "weight": 30,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 32.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 32.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "стул",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Seated Leg Curl",
+          "sets": [
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 2
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Pec Deck",
+          "sets": [
+            {
+              "weight": 20,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 22.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 22.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "exercise": "Cable Rope Pushdown",
+          "sets": [
+            {
+              "weight": 10,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Treadmill",
+          "sets": [
+            {
+              "time": 240,
+              "speed": 5.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 180,
+              "speed": 6.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 180,
+              "speed": 8.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 180,
+              "speed": 6.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 420,
+              "speed": 5,
+              "feeling": 4,
+              "units": "kph"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Wide Grip Lat Pulldown",
+          "sets": [
+            {
+              "weight": 30,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ноги",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Deltoid Machine",
+          "sets": [
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 6
+            },
+            {
+              "name": "ручка",
+              "value": "минимум"
+            }
+          ]
+        },
+        {
+          "exercise": "Leg Extension",
+          "sets": [
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 1
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "date": "2026-12-10",
+      "status": "closed",
+      "date_note": null,
+      "source": "Тренировка 21",
+      "entries": [
+        {
+          "exercise": "Treadmill",
+          "sets": [
+            {
+              "time": 240,
+              "speed": 5.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 180,
+              "speed": 6.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 180,
+              "speed": 8.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 180,
+              "speed": 6.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 420,
+              "speed": 5,
+              "feeling": 4,
+              "units": "kph"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Wide Pull Up",
+          "sets": [
+            {
+              "weight": 14.0,
+              "repetitions": 7,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 14
+            }
+          ]
+        },
+        {
+          "exercise": "Neutral Pull Up",
+          "sets": [
+            {
+              "weight": 0.0,
+              "repetitions": 4,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Pec Deck",
+          "sets": [
+            {
+              "weight": 20,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 22.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 22.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "exercise": "Seated Leg Curl",
+          "sets": [
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 1
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Chest Press Machine",
+          "sets": [
+            {
+              "weight": 30,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 32.5,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            },
+            {
+              "weight": 32.5,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "стул",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Cable Rope Pushdown",
+          "sets": [
+            {
+              "weight": 10,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Wide Grip Lat Pulldown",
+          "sets": [
+            {
+              "weight": 30,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ноги",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Leg Extension",
+          "sets": [
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 1
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Barbell Curl",
+          "sets": [
+            {
+              "weight": 2.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-14",
+      "status": "closed",
+      "date_note": null,
+      "source": "Тренировка 22",
+      "entries": [
+        {
+          "exercise": "Wide Pull Up",
+          "sets": [
+            {
+              "weight": 14.0,
+              "repetitions": 8,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 14.0,
+              "repetitions": 1,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 14
+            }
+          ]
+        },
+        {
+          "exercise": "Neutral Pull Up",
+          "sets": [
+            {
+              "weight": 0.0,
+              "repetitions": 3,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Pec Deck",
+          "sets": [
+            {
+              "weight": 20,
+              "repetitions": 10,
+              "feeling": 5,
+              "units": "kg"
+            },
+            {
+              "weight": 22.5,
+              "repetitions": 10,
+              "feeling": 4,
+              "units": "kg"
+            },
+            {
+              "weight": 22.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "exercise": "Seated Leg Curl",
+          "sets": [
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 5,
+              "units": "kg"
+            },
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 4,
+              "units": "kg"
+            },
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 1
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Wide Grip Lat Pulldown",
+          "sets": [
+            {
+              "weight": 30,
+              "repetitions": 10,
+              "feeling": 5,
+              "units": "kg"
+            },
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 35,
+              "repetitions": 10,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ноги",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Chest Press Machine",
+          "sets": [
+            {
+              "weight": 30,
+              "repetitions": 10,
+              "feeling": 5,
+              "units": "kg"
+            },
+            {
+              "weight": 32.5,
+              "repetitions": 10,
+              "feeling": 4,
+              "units": "kg"
+            },
+            {
+              "weight": 32.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "стул",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Cable Rope Pushdown",
+          "sets": [
+            {
+              "weight": 10,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            },
+            {
+              "weight": 7.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 7.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Leg Extension",
+          "sets": [
+            {
+              "weight": 40,
+              "repetitions": 10,
+              "feeling": 5,
+              "units": "kg"
+            },
+            {
+              "weight": 42.5,
+              "repetitions": 10,
+              "feeling": 4,
+              "units": "kg"
+            },
+            {
+              "weight": 42.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 1
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Barbell Curl",
+          "sets": [
+            {
+              "weight": 2.5,
+              "repetitions": 10,
+              "feeling": 5,
+              "units": "kg"
+            },
+            {
+              "weight": 2.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 2.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Treadmill",
+          "sets": [
+            {
+              "time": 180,
+              "speed": 5.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 180,
+              "speed": 6.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 180,
+              "speed": 9,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 180,
+              "speed": 6.5,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 240,
+              "speed": 5.5,
+              "feeling": 4,
+              "units": "kph"
+            }
+          ],
+          "settings": []
+        }
+      ]
+    },
+    {
+      "date": "2026-12-17",
+      "status": "closed",
+      "date_note": null,
+      "source": "Тренировка 23",
+      "entries": [
+        {
+          "exercise": "Wide Pull Up",
+          "sets": [
+            {
+              "weight": 14.0,
+              "repetitions": 8,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 14
+            }
+          ]
+        },
+        {
+          "exercise": "Neutral Pull Up",
+          "sets": [
+            {
+              "weight": 0.0,
+              "repetitions": 3,
+              "feeling": 1,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "поддержка",
+              "value": 0
+            }
+          ]
+        },
+        {
+          "exercise": "Chest Press Machine",
+          "sets": [
+            {
+              "weight": 32.5,
+              "repetitions": 10,
+              "feeling": 5,
+              "units": "kg"
+            },
+            {
+              "weight": 32.5,
+              "repetitions": 10,
+              "feeling": 4,
+              "units": "kg"
+            },
+            {
+              "weight": 32.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "стул",
+              "value": 7
+            }
+          ]
+        },
+        {
+          "exercise": "Leg Extension",
+          "sets": [
+            {
+              "weight": 42.5,
+              "repetitions": 10,
+              "feeling": 5,
+              "units": "kg"
+            },
+            {
+              "weight": 42.5,
+              "repetitions": 10,
+              "feeling": 4,
+              "units": "kg"
+            },
+            {
+              "weight": 42.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "ручка",
+              "value": 1
+            },
+            {
+              "name": "сиденье",
+              "value": 3
+            },
+            {
+              "name": "голеностоп",
+              "value": 3
+            }
+          ]
+        },
+        {
+          "exercise": "Pec Deck",
+          "sets": [
+            {
+              "weight": 22.5,
+              "repetitions": 10,
+              "feeling": 5,
+              "units": "kg"
+            },
+            {
+              "weight": 22.5,
+              "repetitions": 10,
+              "feeling": 4,
+              "units": "kg"
+            },
+            {
+              "weight": 22.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 5
+            }
+          ]
+        },
+        {
+          "exercise": "Deltoid Machine",
+          "sets": [
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 4,
+              "units": "kg"
+            },
+            {
+              "weight": 37.5,
+              "repetitions": 10,
+              "feeling": 4,
+              "units": "kg"
+            }
+          ],
+          "settings": [
+            {
+              "name": "седло",
+              "value": 6
+            },
+            {
+              "name": "ручка",
+              "value": "минимум"
+            }
+          ]
+        },
+        {
+          "exercise": "Treadmill",
+          "sets": [
+            {
+              "time": 180,
+              "speed": 6,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 180,
+              "speed": 7,
+              "feeling": 4,
+              "units": "kph"
+            },
+            {
+              "time": 180,
+              "speed": 9,
+              "feeling": 3,
+              "units": "kph"
+            },
+            {
+              "time": 180,
+              "speed": 7,
+              "feeling": 3,
+              "units": "kph"
+            },
+            {
+              "time": 240,
+              "speed": 5.5,
+              "feeling": 4,
+              "units": "kph"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Barbell Curl",
+          "sets": [
+            {
+              "weight": 2.5,
+              "repetitions": 10,
+              "feeling": 5,
+              "units": "kg"
+            },
+            {
+              "weight": 2.5,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            },
+            {
+              "weight": 2.5,
+              "repetitions": 10,
+              "feeling": 2,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        },
+        {
+          "exercise": "Cable Rope Pushdown",
+          "sets": [
+            {
+              "weight": 7.5,
+              "repetitions": 10,
+              "feeling": 5,
+              "units": "kg"
+            },
+            {
+              "weight": 10,
+              "repetitions": 10,
+              "feeling": 5,
+              "units": "kg"
+            },
+            {
+              "weight": 10,
+              "repetitions": 10,
+              "feeling": 3,
+              "units": "kg"
+            }
+          ],
+          "settings": []
+        }
+      ]
+    }
+  ]
+}

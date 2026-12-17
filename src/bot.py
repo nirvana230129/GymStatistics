@@ -26,6 +26,9 @@ from telegram.ext import (
 )
 
 from bot_choices import (
+    feeling_button_label,
+    feeling_legend_html,
+    format_feeling,
     fmt_num,
     humanize_error,
     reference_metrics,
@@ -123,7 +126,7 @@ def format_set(row_or_dict) -> str:
     else:
         text = f"{data.get('time')}с @ {fmt_num(data['speed']) if data.get('speed') is not None else '?'} {units}"
     if feeling is not None:
-        text += f', ощущение {feeling}'
+        text += f', {format_feeling(feeling)}'
     return text
 
 
@@ -321,7 +324,7 @@ def after_set_keyboard(can_repeat: bool) -> InlineKeyboardMarkup:
 
 def feeling_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([[
-        InlineKeyboardButton(str(number), callback_data=f'feel:{number}')
+        InlineKeyboardButton(feeling_button_label(number), callback_data=f'feel:{number}')
         for number in range(1, 6)
     ], [InlineKeyboardButton('Назад', callback_data='back_reps')]])
 
@@ -390,7 +393,8 @@ async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     open_session = db.get_open_session()
     text = (
         '<b>GymStatistics</b>\n'
-        'Ощущения: 1 — тяжело, 3 — в самый раз, 5 — легко.'
+        'После подхода спросит <b>как прошло</b> (1–5):\n'
+        f'{feeling_legend_html()}'
     )
     if open_session:
         text += f'\n\nОткрыта тренировка <code>{esc(open_session[1])}</code>.'
@@ -510,7 +514,11 @@ async def open_feeling_prompt(update, context, exercise: tuple) -> int:
     })
     default_feeling = draft.get('feeling') or 3
     context.user_data['draft_feeling_default'] = default_feeling
-    ask = f'<b>{esc(chosen)}</b>\n\n<b>Ощущение</b> 1–5, по умолчанию {default_feeling}.'
+    ask = (
+        f'<b>{esc(chosen)}</b>\n\n'
+        f'<b>Как прошло?</b> По умолчанию {format_feeling(default_feeling)}.\n'
+        f'{feeling_legend_html()}'
+    )
     await show(update, context, exercise_card(context, exercise, ask), feeling_keyboard())
     return SET_FEELING
 
@@ -770,7 +778,11 @@ async def receive_feeling_text(update: Update, context: ContextTypes.DEFAULT_TYP
         if not 1 <= feeling <= 5:
             await show(
                 update, context,
-                exercise_card(context, exercise, 'Нужно число от 1 до 5.'),
+                exercise_card(
+                    context,
+                    exercise,
+                    f'Нужно число от 1 до 5.\n{feeling_legend_html()}',
+                ),
                 feeling_keyboard(),
             )
             return SET_FEELING

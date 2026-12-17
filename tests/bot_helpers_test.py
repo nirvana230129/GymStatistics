@@ -1,6 +1,9 @@
 import sqlite3
 
 from src.bot_choices import (
+    feeling_button_label,
+    feeling_legend_plain,
+    format_feeling,
     humanize_error,
     reference_metrics,
     rep_options,
@@ -82,3 +85,10 @@ class TestBotHelpers:
         assert legacy is None
         assert items[0]['value'] == 3
         assert items[1]['value'] == 8
+
+    def test_feeling_labels(self):
+        assert feeling_button_label(5) == '😎 5'
+        assert format_feeling(3) == '😤3'
+        legend = feeling_legend_plain()
+        assert 'халтурные' in legend
+        assert 'могу ещё' in legend

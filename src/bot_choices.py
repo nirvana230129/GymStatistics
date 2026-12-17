@@ -6,6 +6,45 @@ WEIGHT_OFFSETS = (-5, -2.5, 0, 2.5, 5)
 REP_OFFSETS = (-4, -2, 0, 2, 4)
 DEFAULT_REPS = 10
 
+# How the set went relative to the planned reps / quality.
+FEELING_ICONS = {
+    1: '😩',
+    2: '😓',
+    3: '😤',
+    4: '🙂',
+    5: '😎',
+}
+FEELING_HINTS = {
+    1: 'сделал на несколько меньше, чем надо',
+    2: 'все повторы, но последние были халтурные',
+    3: 'все повторы, последние еле-еле',
+    4: 'все повторы, в конце небольшое напряжение',
+    5: 'все повторы, могу ещё',
+}
+
+
+def feeling_button_label(value: int) -> str:
+    return f'{FEELING_ICONS[value]} {value}'
+
+
+def format_feeling(value: int | None) -> str:
+    if value is None:
+        return ''
+    icon = FEELING_ICONS.get(int(value), '')
+    return f'{icon}{value}'.strip() if icon else str(value)
+
+
+def feeling_legend_html() -> str:
+    lines = [f'{number} {FEELING_ICONS[number]} — {FEELING_HINTS[number]}' for number in range(1, 6)]
+    return '\n'.join(lines)
+
+
+def feeling_legend_plain() -> str:
+    return '\n'.join(
+        f'{number} {FEELING_ICONS[number]} — {FEELING_HINTS[number]}'
+        for number in range(1, 6)
+    )
+
 
 def fmt_num(value) -> str:
     number = float(value)
