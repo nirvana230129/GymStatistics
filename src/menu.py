@@ -1,7 +1,8 @@
-from datetime import date, datetime
+from datetime import date
 from database.database import Database
+from database.tables.exercises import STRENGTH, CARDIO, NORMAL, ASSISTED
 from tabulate import tabulate
-from input import parse_input
+from input import parse_input, parse_hybrid_list
 
 
 class Interface:
@@ -9,267 +10,340 @@ class Interface:
     User-facing interface for interacting with the database via menus.
     """
 
-    def __init__(self, db: Database, clear: bool = False, fill: bool = False) -> None:
-        """
-        Initialize interface with a database instance.
-
-        :param db: database adapter
-        :param clear: if True, recreate and clear tables
-        :param fill: if True, seed demo data (exercises and workouts)
-        """
+    def __init__(self, db: Database, clear: bool = False) -> None:
         self.db = db
         if clear:
             self.db.create()
             self.db.clear()
-        if fill:
-            self.fill_exercises()
-            self.fill_workouts()
 
-    def fill_exercises(self) -> None:
-        """
-        Seed a small set of demo exercises.
-        """
-        test_set = [
-            ['Neutral Pull Up', 'Подтягивания узкие', 'Arms (Biceps)'],
-            ['Wide Pull Up', 'Подтягивания широкие', 'Back'],
-            ['Leg Extension', 'Ноги снизу вверх (первые 2)', 'Legs (Quadriceps)'],
-            ['Seated Row', 'Широчайшие', 'Back (Lats)'],
-            ['Wide Grip Lat Pulldown', 'Спина', 'Back'],
-            ['Seated Leg Curl', 'Ноги сверху вниз (правый)', 'Legs (Hamstrings)'],
-            ['Pec Deck', 'Соку бачи вира', 'Chest'],
-            ['Cable Rope Pushdown', 'Висюля', 'Arms (Triceps)'],
-            ['Chest Press Machine', 'От сердца к солнцу', 'Chest'],
-            ['Treadmill', 'Дорожка', 'Legs'],
-            ['Barbell Curl', 'Бицепс', 'Arms (Biceps)'],
-        ]
-        for name, alias, target_muscle_group in test_set:
-            self.db.add_exercise(name, alias, target_muscle_group)
-        self.db.commit()
+    def _prompt_exercise_type(self) -> str:
+        while True:
+            choice = input("Тип упражнения (1 - силовое, 2 - кардио): ").strip()
+            if choice == '1':
+                return STRENGTH
+            if choice == '2':
+                return CARDIO
+            print("Неверный тип упражнения.")
+
+    def _prompt_weight_type(self) -> str:
+        while True:
+            choice = input("Тип веса (1 - обычный, 2 - с поддержкой/облегчением): ").strip()
+            if choice == '1':
+                return NORMAL
+            if choice == '2':
+                return ASSISTED
+            print("Неверный тип веса.")
+
+    def _empty_to_none(self, value: str | None) -> str | None:
+        if value is None or value == '':
+            return None
+        return value
+
+    def _prompt_and_add_exercise(self, exercise_name: str) -> bool:
+        alias = self._empty_to_none(parse_input('str', "Введите псевдоним (необязательно)"))
+        target_muscle_group = self._empty_to_none(
+            parse_input('str', "Введите целевую группу мышц (необязательно)")
+        )
+        exercise_type = self._prompt_exercise_type()
+        weight_type = NORMAL
+        weight_step = None
+        if exercise_type == STRENGTH:
+            weight_type = self._prompt_weight_type()
+            weight_step = parse_input('float', "Введите шаг веса (по умолчанию 2.5)")
+        machine_settings = self._empty_to_none(
+            parse_input('str', "Введите настройки тренажера (необязательно)")
+        )
+        try:
+            self.db.add_exercise(
+                exercise_name,
+                alias,
+                target_muscle_group,
+                exercise_type,
+                weight_type,
+                machine_settings,
+                weight_step,
+            )
+        except Exception as e:
+            print(f"Ошибка при добавлении упражнения: {e}")
+            return False
+        print(f"Упражнение '{exercise_name}' успешно добавлено.")
+        return True
+
+    def _show_exercise_settings(self, exercise_name: str) -> None:
+        exercise = self.db.get_exercise(exercise_name)
+        if exercise and exercise[6]:
+            print(f"Настройки тренажера: {exercise[6]}")
+        if exercise and exercise[4] == STRENGTH and exercise[7] is not None:
+            print(f"Шаг веса: {exercise[7]}")
+
+    def _collect_workout_data(self, exercise_name: str, sets: int) -> dict | None:
+        exercise = self.db.get_exercise(exercise_name)
+        if exercise is None:
+            print(f"Упражнение '{exercise_name}' не найдено.")
+            return None
+
+        exercise_type = exercise[4]
+        self._show_exercise_settings(exercise_name)
+
+        if exercise_type == STRENGTH:
+            weight = parse_hybrid_list(
+                'float',
+                f'Введите вес(а) для {sets} подход(ов)',
+                sets,
+            )
+            if weight is None:
+                return None
+            repetitions = parse_hybrid_list(
+                'int',
+                f'Введите повторения для {sets} подход(ов)',
+                sets,
+            )
+            if repetitions is None:
+                return None
+            return {
+                'weight': weight,
+                'repetitions': repetitions,
+                'time': None,
+                'speed': None,
+            }
+
+        time_values = parse_hybrid_list(
+            'int',
+            f'Введите время в секундах для {sets} интервал(ов)',
+            sets,
+        )
+        if time_values is None:
+            return None
+        speed = parse_hybrid_list(
+            'float',
+            f'Введите скорость для {sets} интервал(ов)',
+            sets,
+        )
+        if speed is None:
+            return None
+        return {
+            'weight': None,
+            'repetitions': None,
+            'time': time_values,
+            'speed': speed,
+        }
 
     def add_exercise(self) -> None:
-        """
-        Interactive flow to add a new exercise.
-        """
         try:
-            exercise_name = input("Введите название упражнения: ").strip()
-            if not exercise_name:
+            exercise_name = parse_input(
+                'str',
+                "Введите название упражнения (или 'exit' для завершения)",
+                can_be_empty=False,
+            )
+            if exercise_name is None:
                 print("Отменено.")
                 return
-            alias = input("Введите псевдоним (необязательно): ").strip()
-            if not alias:
-                alias = None
-            target_muscle_group = input("Введите целевую группу мышц (необязательно): ").strip()
-            if not target_muscle_group:
-                target_muscle_group = None
-            self.db.add_exercise(exercise_name, alias, target_muscle_group)
-            print(f"Упражнение '{exercise_name}' успешно добавлено.")
+            self._prompt_and_add_exercise(exercise_name)
         except ValueError as e:
             print(f"Ошибка: {e}")
 
+    def edit_exercise_meta(self) -> None:
+        self.show_table_data(self.db.get_all_exercises())
+        exercise_name = parse_input(
+            'str',
+            "Введите название упражнения (или 'exit' для завершения)",
+            can_be_empty=False,
+        )
+        if exercise_name is None:
+            print("Отменено.")
+            return
+        exercise = self.db.get_exercise(exercise_name)
+        if exercise is None:
+            print(f"Упражнение '{exercise_name}' не найдено.")
+            return
+
+        print("1. Изменить настройки тренажера")
+        print("2. Изменить шаг веса")
+        choice = input("Выберите действие: ").strip()
+        try:
+            if choice == '1':
+                settings = self._empty_to_none(
+                    parse_input('str', "Новые настройки (пусто = очистить)")
+                )
+                self.db.update_machine_settings(exercise_name, settings)
+                print("Настройки обновлены.")
+            elif choice == '2':
+                if exercise[4] == CARDIO:
+                    print("У кардио нет шага веса.")
+                    return
+                step = parse_input('float', "Новый шаг веса")
+                if step is None:
+                    print("Отменено.")
+                    return
+                self.db.update_weight_step(exercise_name, step)
+                print("Шаг веса обновлен.")
+            else:
+                print("Неверный выбор.")
+        except Exception as e:
+            print(f"Ошибка: {e}")
+
     def add_workout_day(self) -> None:
-        """
-        Add a full workout day - date is asked once, then multiple exercises.
-        """
         print("\n=== ВВОД ТРЕНИРОВОЧНОГО ДНЯ ===")
         workout_date = parse_input('date', 'Enter workout date')
         if workout_date is None:
             print("Отменено.")
             return
-            
+
+        try:
+            session = self.db.open_session(workout_date)
+        except Exception as e:
+            print(f"Ошибка при открытии сессии: {e}")
+            return
+
         print(f"\nВводим тренировки на {workout_date}")
-        print("Доступные упражнения:", ", ".join([f'{i[1]} ({i[2]})' for i in self.db.get_all_exercises()]))
-        
-        order_number = 0
+        print("\nДоступные упражнения:")
+        self.show_table_data(self.db.get_all_exercises())
+
         while True:
             print("\n" + "-" * 40)
-            exercise_name = input("Введите название упражнения (или 'exit' для завершения): ").strip()
-            if exercise_name.lower() == 'exit':
-                break                
-            if not exercise_name:
-                print("Название упражнения не может быть пустым.")
-                continue
+            exercise_name = parse_input(
+                'str',
+                "Введите название упражнения (или 'exit' для завершения)",
+                can_be_empty=False,
+            )
+            if exercise_name is None:
+                break
+
             if not self.db.get_exercise_id(exercise_name):
-                add_new = input(f"Упражнение '{exercise_name}' не найдено. Добавить? (y/n): ").strip().lower()
-                if add_new == 'y':
-                    self.db.add_exercise(exercise_name)
-                else:
+                add_new = input(
+                    f"Упражнение '{exercise_name}' не найдено. Добавить? (y/n): "
+                ).strip().lower()
+                if add_new != 'y':
                     continue
-            
+                if not self._prompt_and_add_exercise(exercise_name):
+                    continue
+
             print(f"\nВвод данных для упражнения: {exercise_name}")
-            
             sets = parse_input('int', 'Enter sets number')
             if sets is None:
                 print("Отменено.")
                 continue
-                
-            exercise_type = input("Тип упражнения (1 - силовое, 2 - кардио): ").strip()
-            weight = None
-            repetitions = None
-            time = None
-            speed = None
-            units = None
-            
-            if exercise_type == '1':
-                weight = parse_input('float', 'Enter weight')
-                if weight is None:
-                    print("Отменено.")
-                    continue
-                repetitions =parse_input('int', 'Enter number of repetitions')
-                if repetitions is None:
-                    print("Отменено.")
-                    continue
-                units = 'kg'
-            elif exercise_type == '2':
-                time = parse_input('int', 'Enter time in seconds')
-                if time is None:
-                    print("Отменено.")
-                    continue
-                speed = parse_input('float', 'Enter speed')
-                if speed is None:
-                    print("Отменено.")
-                    continue
-                units = 'kph'
-            else:
-                print("Неверный тип упражнения.")
+
+            workout_data = self._collect_workout_data(exercise_name, sets)
+            if workout_data is None:
+                print("Отменено.")
                 continue
-                
-            feeling = parse_input('int', 'Enter feeling rating')
+
+            feeling = parse_hybrid_list(
+                'int',
+                f'Введите ощущение (1 тяжело .. 5 легко) для {sets} подход(ов)',
+                sets,
+            )
             if feeling is None:
                 print("Отменено.")
                 continue
-                
-            # Добавляем тренировку
-            self.db.add_workout(
-                workout_date=workout_date,
-                exercise_name=exercise_name,
-                order_number=order_number,
-                sets=sets,
-                weight=weight,
-                repetitions=repetitions,
-                time=time,
-                speed=speed,
-                units=units,
-                feeling=feeling
-            )
-            print(f"Тренировка '{exercise_name}' успешно добавлена.")
-            
-            order_number += 1
-            
-        self.db.commit()
+
+            try:
+                self.db.add_workout(
+                    workout_date=workout_date,
+                    exercise_name=exercise_name,
+                    order_number=None,
+                    sets=sets,
+                    feeling=feeling,
+                    **workout_data,
+                )
+                print(f"Тренировка '{exercise_name}' успешно добавлена.")
+            except Exception as e:
+                print(f"Ошибка: {e}")
+
+        try:
+            self.db.close_session(session[0])
+        except Exception:
+            pass
         print("Тренировочный день завершен.")
 
     def add_single_exercise(self) -> None:
-        """
-        Add a single exercise for a specific date.
-        """
         print("\n=== ВВОД ОДНОГО УПРАЖНЕНИЯ ===")
         workout_date = parse_input('date', 'Enter workout date')
         if workout_date is None:
             print("Отменено.")
             return
-            
-        exercise_name = input("Введите название упражнения: ").strip()
-        if not exercise_name:
+
+        exercise_name = parse_input(
+            'str',
+            "Введите название упражнения (или 'exit' для завершения)",
+            can_be_empty=False,
+        )
+        if exercise_name is None:
             print("Отменено.")
             return
-            
-        # Проверяем, существует ли упражнение
+
         if not self.db.get_exercise_id(exercise_name):
-            add_new = input(f"Упражнение '{exercise_name}' не найдено. Добавить? (y/n): ").strip().lower()
+            add_new = input(
+                f"Упражнение '{exercise_name}' не найдено. Добавить? (y/n): "
+            ).strip().lower()
             if add_new == 'y':
-                self.db.add_exercise(exercise_name)
+                if not self._prompt_and_add_exercise(exercise_name):
+                    return
             else:
                 return
-                
+
         print(f"\nВвод данных для упражнения: {exercise_name} на {workout_date}")
-        
-        order_number = parse_input('int', 'Enter order number')
-        if order_number is None:
-            print("Отменено.")
-            return
-            
+
         sets = parse_input('int', 'Enter sets number')
         if sets is None:
             print("Отменено.")
             return
-            
-        exercise_type = input("Тип упражнения (1 - силовое, 2 - кардио): ").strip()
-        weight = None
-        repetitions = None
-        time = None
-        speed = None
-        units = None
-        
-        if exercise_type == '1':
-            weight = parse_input('float', 'Enter weight')
-            if weight is None:
-                print("Отменено.")
-                return
-            repetitions = parse_input('int', 'Enter number of repetitions')
-            if repetitions is None:
-                print("Отменено.")
-                return
-            units = 'kg'
-        elif exercise_type == '2':
-            time = parse_input('int', 'Enter time in seconds')
-            if time is None:
-                print("Отменено.")
-                return
-            speed = parse_input('float', 'Enter speed')
-            if speed is None:
-                print("Отменено.")
-                return
-            units = 'kph'
-        else:
-            print("Неверный тип упражнения.")
+
+        workout_data = self._collect_workout_data(exercise_name, sets)
+        if workout_data is None:
+            print("Отменено.")
             return
-            
-        feeling = parse_input('int', 'Enter feeling rating')
+
+        feeling = parse_hybrid_list(
+            'int',
+            f'Введите ощущение (1 тяжело .. 5 легко) для {sets} подход(ов)',
+            sets,
+        )
         if feeling is None:
             print("Отменено.")
             return
-            
-        # Добавляем тренировку
-        self.db.add_workout(
-            workout_date=workout_date,
-            exercise_name=exercise_name,
-            order_number=order_number,
-            sets=sets,
-            weight=weight,
-            repetitions=repetitions,
-            time=time,
-            speed=speed,
-            units=units,
-            feeling=feeling
-        )
-        self.db.commit()
-        print(f"Тренировка '{exercise_name}' успешно добавлена.")
+
+        try:
+            self.db.open_session(workout_date)
+            self.db.add_workout(
+                workout_date=workout_date,
+                exercise_name=exercise_name,
+                order_number=None,
+                sets=sets,
+                feeling=feeling,
+                **workout_data,
+            )
+            print(f"Тренировка '{exercise_name}' успешно добавлена.")
+        except Exception as e:
+            print(f"Ошибка: {e}")
 
     def delete_exercise_interactive(self) -> None:
-        """
-        Interactive deletion of an exercise with all related data.
-        """
         self.show_table_data(self.db.get_all_exercises())
         if not self.db.get_all_exercises():
             return
         try:
-            exercise_name = input("\nВведите название упражнения для удаления: ").strip()
-            if not exercise_name:
+            exercise_name = parse_input(
+                'str',
+                "Введите название упражнения для удаления (или 'exit' для завершения)",
+                can_be_empty=False,
+            )
+            if exercise_name is None:
                 print("Отменено.")
                 return
-            confirm = input(f"Вы уверены, что хотите удалить упражнение '{exercise_name}' и все связанные данные? (y/n): ").strip().lower()
+            confirm = input(
+                f"Вы уверены, что хотите удалить упражнение '{exercise_name}' "
+                f"и все связанные данные? (y/n): "
+            ).strip().lower()
             if confirm == 'y':
                 self.db.delete_exercise(exercise_name)
                 print(f"Упражнение '{exercise_name}' успешно удалено.")
             else:
                 print("Удаление отменено.")
-        except ValueError as e:
+        except Exception as e:
             print(f"Ошибка: {e}")
 
     def delete_workout_by_date_interactive(self) -> None:
-        """
-        Interactive deletion of all workouts for a given date.
-        """
         self.show_dates()
         if not self.db.get_all_dates():
             return
@@ -278,21 +352,20 @@ class Interface:
             if workout_date is None:
                 print("Отменено.")
                 return
-                
+
             self.show_workouts_by_date(workout_date)
-            confirm = input(f"Вы уверены, что хотите удалить все тренировки на {workout_date}? (y/n): ").strip().lower()
+            confirm = input(
+                f"Вы уверены, что хотите удалить все тренировки на {workout_date}? (y/n): "
+            ).strip().lower()
             if confirm == 'y':
                 self.db.delete_workout_by_date(workout_date)
                 print(f"Все тренировки на {workout_date} успешно удалены.")
             else:
                 print("Удаление отменено.")
-        except ValueError as e:
+        except Exception as e:
             print(f"Ошибка: {e}")
 
     def delete_specific_workout_interactive(self) -> None:
-        """
-        Interactive deletion of workouts for a given date and exercise.
-        """
         self.show_dates()
         if not self.db.get_all_dates():
             return
@@ -301,30 +374,34 @@ class Interface:
             if workout_date is None:
                 print("Отменено.")
                 return
-                
+
             self.show_workouts_by_date(workout_date)
-            exercise_name = input("Введите название упражнения для удаления: ").strip()
-            if not exercise_name:
+            exercise_name = parse_input(
+                'str',
+                "Введите название упражнения для удаления (или 'exit' для завершения)",
+                can_be_empty=False,
+            )
+            if exercise_name is None:
                 print("Отменено.")
                 return
-                
-            confirm = input(f"Вы уверены, что хотите удалить тренировку '{exercise_name}' на {workout_date}? (y/n): ").strip().lower()
+
+            confirm = input(
+                f"Вы уверены, что хотите удалить тренировку '{exercise_name}' "
+                f"на {workout_date}? (y/n): "
+            ).strip().lower()
             if confirm == 'y':
                 self.db.delete_workout(workout_date, exercise_name)
                 print(f"Тренировка '{exercise_name}' на {workout_date} успешно удалена.")
             else:
                 print("Удаление отменено.")
-        except ValueError as e:
+        except Exception as e:
             print(f"Ошибка: {e}")
 
     def run_delete_menu(self) -> None:
-        """
-        Run the nested delete menu loop.
-        """
         while True:
-            print("\n" + "="*50)
+            print("\n" + "=" * 50)
             print("МЕНЮ УДАЛЕНИЯ ДАННЫХ")
-            print("="*50)
+            print("=" * 50)
             print("1. Показать все упражнения")
             print("2. Показать все даты с тренировками")
             print("3. Показать тренировки по дате")
@@ -338,8 +415,7 @@ class Interface:
             if choice == '0':
                 print("Возврат в главное меню.")
                 break
-            elif choice == '1':
-                # self.show_exercises()
+            if choice == '1':
                 self.show_table_data(self.db.get_all_exercises())
             elif choice == '2':
                 self.show_dates()
@@ -360,15 +436,12 @@ class Interface:
                 print("Неверный выбор. Попробуйте снова.")
 
     def run_main_menu(self) -> None:
-        """
-        Run the main menu loop.
-        """
         while True:
-            print("\n\n" + "="*50)
+            print("\n\n" + "=" * 50)
             print("ГЛАВНОЕ МЕНЮ")
-            print("="*50)
+            print("=" * 50)
             print("1. Добавить упражнение")
-            print("2. Добавить выполнение одного упражнения")
+            print("2. Добавить запись одного упражнения")
             print("3. Добавить тренировочный день")
             print("4. Найти тренировку")
             print("5. Показать все упражнения")
@@ -376,14 +449,15 @@ class Interface:
             print("7. Показать все тренировки")
             print("8. Построить график прогресса")
             print("9. Управление удалением данных")
+            print("10. Изменить настройки/шаг упражнения")
             print("0. Выход")
 
-            choice = input("\nВыберите действие (0-9): ").strip()
+            choice = input("\nВыберите действие (0-10): ").strip()
 
             if choice == '0':
                 print("До свидания!")
                 break
-            elif choice == '1':
+            if choice == '1':
                 self.add_exercise()
             elif choice == '2':
                 self.add_single_exercise()
@@ -401,24 +475,27 @@ class Interface:
                 self.plot_progress()
             elif choice == '9':
                 self.run_delete_menu()
+            elif choice == '10':
+                self.edit_exercise_meta()
             else:
                 print("Неверный выбор. Попробуйте снова.")
 
     def find_workout(self) -> None:
-        """
-        Interactive search for workouts by date and exercise.
-        """
         try:
             workout_date = parse_input('date', 'Enter workout date')
             if workout_date is None:
                 print("Отменено.")
                 return
-                
-            exercise_name = input("Введите название упражнения: ").strip()
-            if not exercise_name:
+
+            exercise_name = parse_input(
+                'str',
+                "Введите название упражнения (или 'exit' для завершения)",
+                can_be_empty=False,
+            )
+            if exercise_name is None:
                 print("Отменено.")
                 return
-                
+
             result = self.db.find_workout(workout_date, exercise_name)
             if result:
                 print(f"\nНайдены тренировки для '{exercise_name}' на {workout_date}:")
@@ -426,13 +503,10 @@ class Interface:
                     print(record)
             else:
                 print(f"Тренировки для '{exercise_name}' на {workout_date} не найдены.")
-        except ValueError as e:
+        except Exception as e:
             print(f"Ошибка: {e}")
 
     def show_dates(self) -> None:
-        """
-        Print all distinct dates that have workouts.
-        """
         dates = self.db.get_all_dates()
         if not dates:
             print("В базе данных нет тренировок.")
@@ -442,13 +516,8 @@ class Interface:
         print("-" * 30)
         for i, workout_date in enumerate(dates, 1):
             print(f"{i}. {workout_date}")
-    
-    def show_workouts_by_date(self, workout_date: date) -> None:
-        """
-        Print workouts scheduled/executed for a given date.
 
-        :param workout_date: date to query
-        """
+    def show_workouts_by_date(self, workout_date: date) -> None:
         workouts = self.db.get_workouts_by_date(workout_date)
         if not workouts:
             print(f"На {workout_date} нет тренировок.")
@@ -456,22 +525,28 @@ class Interface:
         self.show_table_data(workouts)
 
     def show_table_data(self, data) -> None:
-        """
-        Print the table.
-        """
         print(tabulate(data, headers=self.db.get_columns(), tablefmt="grid"))
 
     def plot_progress(self) -> None:
-        """
-        Interactive plotting for average weight over time for an exercise.
-        """
         try:
-            exercise_name = input("Введите название упражнения для построения графика: ").strip()
-            if not exercise_name:
+            exercise_name = parse_input(
+                'str',
+                "Введите название упражнения для построения графика (или 'exit' для завершения)",
+                can_be_empty=False,
+            )
+            if exercise_name is None:
                 print("Отменено.")
                 return
-            self.db.plot_weights(exercise_name)
-        except ValueError as e:
+
+            metric_choice = input(
+                "Метрика (1 - последний подход, 2 - средний вес, 3 - max/min): "
+            ).strip()
+            if metric_choice == '2':
+                metric = 'avg'
+            elif metric_choice == '3':
+                metric = 'max'
+            else:
+                metric = 'last'
+            self.db.plot_weights(exercise_name, metric=metric)
+        except Exception as e:
             print(f"Ошибка: {e}")
-
-

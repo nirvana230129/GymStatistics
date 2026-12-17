@@ -1,149 +1,98 @@
 import sqlite3
-from datetime import date
 from .table import Table
 
+# Feeling scale: 1 — тяжело, 3 — в самый раз, 5 — легко
+FEELING_MIN = 1
+FEELING_MAX = 5
 
-class Workout:
+
+class SetRecord:
     """
-    Model for a single workout execution of one exercise.
+    One set or cardio interval for a scheduled exercise.
     """
 
-    def __init__(self, 
-                 schedule_id: str, 
-                 sets: int, 
-                 weight: float | list[float] = None, 
-                 repetitions: int | list[int] = None, 
-                 time: int | list[int] = None, 
-                 speed: float | list[float] = None, 
-                 units: str = None,
-                 feeling: int = None,
-                 local_order: int = -1) -> None:
-        """
-        Initialize a workout. You must provide either weight+repetitions
-        (for strength exercises) or time+speed (for cardio).
-
-        :param schedule_id: id in `Schedule` table
-        :param sets: number of sets
-        :param weight: weight(s) used
-        :param repetitions: repetition(s)
-        :param time: time(s) in seconds
-        :param speed: speed(s)
-        :param units: 'kg'/'lbs' or 'kph'/'mph'
-        :param feeling: feeling rating (1..5)
-        :param local_order: set index when storing per-set values
-        """
+    def __init__(
+        self,
+        schedule_id: int,
+        position: int,
+        weight: float = None,
+        repetitions: int = None,
+        time: int = None,
+        speed: float = None,
+        units: str = None,
+        feeling: int = None,
+    ) -> None:
         if weight is not None and repetitions is not None:
-            self._weight_or_speed = 0
+            is_strength = True
         elif time is not None and speed is not None:
-            self._weight_or_speed = 1
+            is_strength = False
         else:
-            raise ValueError('Either weight and repetitions (for exercises with machines or additional equipment) or time and speed (for cardio exercises) must be provided.')
-            
-        if feeling is not None and not 1 <= feeling <= 5:
-            raise ValueError("Feeling rating must be from 1 to 5")
-        if units is not None:
-            if self._weight_or_speed == 0 and units not in ['kg', 'lbs']:
-                raise ValueError("Units must be 'kg' or 'lbs' for weights exercises")
-            if self._weight_or_speed == 1 and units not in ['kph', 'mph']:
-                raise ValueError("Units must be 'kph' or 'mph' for cardio exercises")
+            raise ValueError(
+                'Either weight and repetitions or time and speed must be provided.'
+            )
 
-        if self._weight_or_speed == 0:
-            if isinstance(weight, list) and len(weight) != sets:
-                raise ValueError('The number of weights must be equal to the number of sets')
-            if isinstance(repetitions, list) and len(repetitions) != sets:
-                raise ValueError('The number of repetitions must be equal to the number of sets')
+        if feeling is not None and not FEELING_MIN <= feeling <= FEELING_MAX:
+            raise ValueError(f"Feeling rating must be from {FEELING_MIN} to {FEELING_MAX}")
+
+        if units is not None:
+            if is_strength and units not in ('kg', 'lbs'):
+                raise ValueError("Units must be 'kg' or 'lbs' for strength sets")
+            if not is_strength and units not in ('kph', 'mph'):
+                raise ValueError("Units must be 'kph' or 'mph' for cardio intervals")
+
+        if position < 0:
+            raise ValueError('Position must be >= 0')
+
+        if is_strength:
             time = None
             speed = None
         else:
-            if isinstance(time, list) ^ isinstance(speed, list):
-                raise ValueError('Either all time and speed must be lists or none of them must be lists')
-            if isinstance(time, list) and len(time) != sets:
-                raise ValueError('The number of times must be equal to the number of sets')
-            if isinstance(speed, list) and len(speed) != sets:
-                raise ValueError('The number of speeds must be equal to the number of sets')
-            if not isinstance(time, list) and local_order == -1 and sets > 1:
-                raise ValueError('For cardio exercises, if sets > 1, the record must contain information about each of them')
             weight = None
             repetitions = None
 
-
-        self._is_list = isinstance(weight, list) or isinstance(repetitions, list) or isinstance(speed, list)
-
         self.schedule_id = schedule_id
-        self.sets = sets
+        self.position = position
         self.weight = weight
         self.repetitions = repetitions
         self.time = time
         self.speed = speed
         self.units = units
         self.feeling = feeling
-        self.local_order = local_order
-
-    def convert2list(self) -> list['Workout']:
-        """
-        Convert workout into list of workouts if per-set values exist.
-        If not, returns a list with the current workout only.
-        """
-        if not self._is_list:
-            return [self]
-        
-        ans = []
-        for i in range(self.sets):
-            ans.append(Workout(
-                schedule_id=self.schedule_id, 
-                sets=self.sets, 
-                weight=self.weight[i] if self._weight_or_speed == 0 and isinstance(self.weight, list) else self.weight, 
-                repetitions=self.repetitions[i] if self._weight_or_speed == 0 and isinstance(self.repetitions, list) else self.repetitions, 
-                time=self.time[i] if self._weight_or_speed == 1 else self.time, 
-                speed=self.speed[i] if self._weight_or_speed == 1 else self.speed, 
-                units=self.units, 
-                feeling=self.feeling,
-                local_order=i
-            ))
-        return ans
 
     def __str__(self) -> str:
-        """
-        Return a string representation of the workout session.
-        """
-        return '{\n'\
-               f'\tschedule_id: {self.schedule_id},\n'\
-               f'\tsets: {self.sets},\n'\
-               f'\tweight: {self.weight},\n'\
-               f'\trepetitions: {self.repetitions},\n'\
-               f'\ttime: {self.time},\n'\
-               f'\tspeed: {self.speed},\n'\
-               f'\tunits: {self.units},\n'\
-               f'\tfeeling: {self.feeling},\n'\
-               f'\tlocal_order: {self.local_order}'\
-                '\n}'
+        return (
+            '{\n'
+            f'\tschedule_id: {self.schedule_id},\n'
+            f'\tposition: {self.position},\n'
+            f'\tweight: {self.weight},\n'
+            f'\trepetitions: {self.repetitions},\n'
+            f'\ttime: {self.time},\n'
+            f'\tspeed: {self.speed},\n'
+            f'\tunits: {self.units},\n'
+            f'\tfeeling: {self.feeling}\n'
+            '}'
+        )
 
+
+# Backward-compatible alias used by older imports/tests during transition.
+Workout = SetRecord
 
 
 class WorkoutsTable(Table):
     """
-    `Workouts` table: stores concrete workout executions.
+    `Workouts` table: one row per set or cardio interval.
     """
 
     def __init__(self, cursor: sqlite3.Cursor) -> None:
-        """
-        Initialize the `Workouts` table wrapper.
-
-        :param cursor: SQLite cursor
-        """
         super().__init__('Workouts', cursor)
 
     def create(self) -> None:
-        """
-        Create `Workouts` table.
-        """
         self._cursor.execute("""--sql
             CREATE TABLE IF NOT EXISTS Workouts (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 schedule_id INTEGER NOT NULL,
                 feeling INTEGER CHECK(feeling BETWEEN 1 AND 5),
-                local_order INTEGER CHECK(local_order >= -1 AND local_order < sets),
-                sets INTEGER CHECK(sets > 0),
+                position INTEGER NOT NULL CHECK(position >= 0),
                 weight REAL,
                 repetitions INTEGER CHECK(repetitions > 0),
                 time INTEGER CHECK(time > 0),
@@ -154,30 +103,79 @@ class WorkoutsTable(Table):
                     OR
                     (time IS NOT NULL AND speed IS NOT NULL)
                 ),
-                UNIQUE(schedule_id, local_order),
+                UNIQUE(schedule_id, position),
                 FOREIGN KEY (schedule_id) REFERENCES Schedule(id)
             );
         """)
 
-    def add_workout(self, workout: Workout) -> None:
-        """
-        Add a workout to the table.
-
-        :param workout: workout model
-        """
-        for w in workout.convert2list():
-            self._cursor.execute("""--sql
-                INSERT INTO Workouts
-                (schedule_id, feeling, local_order, sets, weight, repetitions, time, speed, units)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
-            """, (w.schedule_id, w.feeling, w.local_order, w.sets, w.weight, w.repetitions, w.time, w.speed, w.units))
-        return self._cursor.lastrowid
-    
-    def delete_workouts_by_schedule(self, schedule_id: int) -> None:
-        """
-        Delete all workouts for the given schedule record id.
-        """
+    def add_set(self, set_record: SetRecord) -> int:
         self._cursor.execute("""--sql
-            DELETE FROM Workouts
-            WHERE schedule_id = ?;
+            INSERT INTO Workouts
+            (schedule_id, feeling, position, weight, repetitions, time, speed, units)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+        """, (
+            set_record.schedule_id,
+            set_record.feeling,
+            set_record.position,
+            set_record.weight,
+            set_record.repetitions,
+            set_record.time,
+            set_record.speed,
+            set_record.units,
+        ))
+        return self._cursor.lastrowid
+
+    def get_sets_by_schedule(self, schedule_id: int) -> list[tuple]:
+        self._cursor.execute("""--sql
+            SELECT id, schedule_id, feeling, position, weight, repetitions, time, speed, units
+            FROM Workouts
+            WHERE schedule_id = ?
+            ORDER BY position;
         """, (schedule_id,))
+        return self._cursor.fetchall()
+
+    def get_last_set(self, schedule_id: int) -> tuple | None:
+        self._cursor.execute("""--sql
+            SELECT id, schedule_id, feeling, position, weight, repetitions, time, speed, units
+            FROM Workouts
+            WHERE schedule_id = ?
+            ORDER BY position DESC
+            LIMIT 1;
+        """, (schedule_id,))
+        return self._cursor.fetchone()
+
+    def count_sets(self, schedule_id: int) -> int:
+        self._cursor.execute(
+            "SELECT COUNT(*) FROM Workouts WHERE schedule_id = ?;",
+            (schedule_id,),
+        )
+        return self._cursor.fetchone()[0]
+
+    def update_set(
+        self,
+        set_id: int,
+        weight: float = None,
+        repetitions: int = None,
+        time: int = None,
+        speed: float = None,
+        units: str = None,
+        feeling: int = None,
+    ) -> None:
+        self._cursor.execute("""--sql
+            UPDATE Workouts
+            SET weight = ?, repetitions = ?, time = ?, speed = ?, units = ?, feeling = ?
+            WHERE id = ?;
+        """, (weight, repetitions, time, speed, units, feeling, set_id))
+
+    def delete_set(self, set_id: int) -> None:
+        self._cursor.execute("DELETE FROM Workouts WHERE id = ?;", (set_id,))
+
+    def delete_workouts_by_schedule(self, schedule_id: int) -> None:
+        self._cursor.execute(
+            "DELETE FROM Workouts WHERE schedule_id = ?;",
+            (schedule_id,),
+        )
+
+    def has_column(self, column_name: str) -> bool:
+        self._cursor.execute(f"PRAGMA table_info({self.table_name});")
+        return any(row[1] == column_name for row in self._cursor.fetchall())

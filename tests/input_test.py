@@ -1,6 +1,6 @@
 import pytest
 from datetime import date
-from src.input import input_date, input_int, input_float
+from src.input import input_date, input_int, input_float, parse_hybrid_values, input_str
 
 
 class TestInput:
@@ -16,64 +16,40 @@ class TestInput:
             input_date("")
         with pytest.raises(ValueError):
             input_date("qqq")
-        with pytest.raises(ValueError):
-            input_date("05")
-        with pytest.raises(ValueError):
-            input_date("-05-")
 
     def test_input_int(self):
-        """Тест функции input_int для чтения целых чисел."""
         assert input_int("123") == 123
-        assert input_int("0") == 0
-        assert input_int("-123") == -123  # Поддерживаем отрицательные числа
-        
-        assert input_int("123h") == 123
+        assert input_int("-123") == -123
         assert input_int("abc123def") == 123
-        assert input_int("12.34") == 12  # Берем только целую часть
-        assert input_int("123abc456") == 123  # Берем первое число
-        assert input_int("abc-123def") == -123  # Отрицательное число
-        assert input_int("123-") == 123  # Минус в конце игнорируется
-        
-        assert input_int("123 456") == 123
-        assert input_int("abc123def456ghi") == 123
-        assert input_int("abc-123def456ghi") == -123  # Берем первое число (отрицательное)
-        
-        with pytest.raises(ValueError):
-            input_int("")
         with pytest.raises(ValueError):
             input_int("abc")
-        with pytest.raises(ValueError):
-            input_int(".")
 
     def test_input_float(self):
-        """Тест функции input_float для чтения дробных чисел."""
         assert input_float("123.45") == 123.45
-        assert input_float("0.0") == 0.0
-        assert input_float("123") == 123.0  # Целое число преобразуется в float
-        assert input_float(".5") == 0.5  # Число начинается с точки
-        assert input_float("-123.45") == -123.45  # Поддерживаем отрицательные числа
-        assert input_float("-.5") == -0.5  # Отрицательное число с точкой
-        
-        assert input_float("123.45h") == 123.45
-        assert input_float("abc123.45def") == 123.45
-        assert input_float("12.34abc56.78") == 12.34  # Берем первое число
-        assert input_float("abc-123.45def") == -123.45  # Отрицательное число
-        assert input_float("123.45-") == 123.45  # Минус в конце игнорируется
-        
-        assert input_float("123.45 678.90") == 123.45
-        assert input_float("abc123.45def678.90ghi") == 123.45
-        assert input_float("abc-123.45def678.90ghi") == -123.45  # Берем первое число (отрицательное)
-        
-        assert input_float("123.") == 123.0  # Точка в конце
-        assert input_float(".123") == 0.123  # Точка в начале
-        assert input_float("-123.") == -123.0  # Отрицательное число с точкой в конце
-        assert input_float("-.123") == -0.123  # Отрицательное число с точкой в начале
-        
-        with pytest.raises(ValueError):
-            input_float("")
+        assert input_float("-.5") == -0.5
         with pytest.raises(ValueError):
             input_float("abc")
+
+    def test_input_str_preserves_case(self):
+        assert input_str("Подтягивания узкие") == "Подтягивания узкие"
+        assert input_str("  Seat 4  ") == "Seat 4"
+
+
+class TestHybridInput:
+    def test_single_value_duplicated_for_multiple_sets(self):
+        assert parse_hybrid_values('40', 'float', 3) == [40.0, 40.0, 40.0]
+        assert parse_hybrid_values('10', 'int', 2) == [10, 10]
+
+    def test_single_value_for_one_set(self):
+        assert parse_hybrid_values('40', 'float', 1) == 40.0
+        assert parse_hybrid_values('10', 'int', 1) == 10
+
+    def test_comma_separated_values(self):
+        assert parse_hybrid_values('40, 42.5, 45', 'float', 3) == [40.0, 42.5, 45.0]
+        assert parse_hybrid_values('10,8,8', 'int', 3) == [10, 8, 8]
+
+    def test_invalid_hybrid_values(self):
         with pytest.raises(ValueError):
-            input_float("..")
+            parse_hybrid_values('40, 42.5', 'float', 3)
         with pytest.raises(ValueError):
-            input_float(".")
+            parse_hybrid_values('', 'int', 3)

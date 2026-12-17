@@ -1,118 +1,59 @@
 import pytest
 import sqlite3
+
 from src.database.tables.schedule import ScheduleTable
 from src.database.tables.exercises import ExercisesTable
+from src.database.tables.sessions import SessionsTable
 
 
 @pytest.fixture
-def db_connection():
-    connection = sqlite3.connect('../gym_tracker.db')
-    yield connection
+def tables():
+    connection = sqlite3.connect(':memory:')
+    cursor = connection.cursor()
+    exercises = ExercisesTable(cursor)
+    sessions = SessionsTable(cursor)
+    schedule = ScheduleTable(cursor)
+    exercises.create()
+    sessions.create()
+    schedule.create()
+    yield exercises, sessions, schedule
     connection.close()
-
-@pytest.fixture
-def db_cursor(db_connection):
-    cursor = db_connection.cursor()
-    yield cursor
-    cursor.close()
 
 
 class TestScheduleTable:
-    def test_create(self, db_cursor):
-        table = ScheduleTable(db_cursor)
-        table.create()
-        assert table
-    
-    def test_add_schedule_record(self, db_cursor):
-        exercises = ExercisesTable(db_cursor)
-        exercises.drop()
-        exercises.create()
+    def test_add_schedule_record(self, tables):
+        exercises, sessions, schedule = tables
         id1 = exercises.add_exercise('A')
         id2 = exercises.add_exercise('B')
         id3 = exercises.add_exercise('C')
+        session_id = sessions.add_session('2024-01-01')
 
-        table = ScheduleTable(db_cursor)
-        table.drop()
-        table.create()
+        schedule.add_schedule_record(session_id, id1, 0)
+        schedule.add_schedule_record(session_id, id2, 1)
 
-        table.add_schedule_record('2024-01-01', id1, 1)
-        table.add_schedule_record('2024-01-01', id2, 2)
-        table.add_schedule_record('2024-01-02', id1, 1)
+        with pytest.raises(sqlite3.IntegrityError):
+            schedule.add_schedule_record(session_id, id3, 0)
+        with pytest.raises(sqlite3.IntegrityError):
+            schedule.add_schedule_record(session_id, id1, 2)
 
-        for (date, id, order_num) in [
-            ['2024-01-01', id3, 1],
-            ['2024-01-01', id1, 3]
-        ]:
-            with pytest.raises(sqlite3.IntegrityError):
-                table.add_schedule_record(date, id, order_num)
+    def test_next_order_number(self, tables):
+        exercises, sessions, schedule = tables
+        id1 = exercises.add_exercise('A')
+        session_id = sessions.add_session('2024-01-01')
+        assert schedule.next_order_number(session_id) == 0
+        schedule.add_schedule_record(session_id, id1, 0)
+        assert schedule.next_order_number(session_id) == 1
 
-    def test_delete_schedule_record(self, db_cursor):
-        exercises = ExercisesTable(db_cursor)
-        exercises.drop()
-        exercises.create()
+    def test_delete_schedule_by_session(self, tables):
+        exercises, sessions, schedule = tables
         id1 = exercises.add_exercise('A')
         id2 = exercises.add_exercise('B')
+        s1 = sessions.add_session('2024-01-01')
+        s2 = sessions.add_session('2024-01-02')
+        schedule.add_schedule_record(s1, id1, 0)
+        schedule.add_schedule_record(s1, id2, 1)
+        schedule.add_schedule_record(s2, id1, 0)
 
-        table = ScheduleTable(db_cursor)
-        table.drop()
-        table.create()
-
-        table.add_schedule_record('2024-01-01', id1, 1)
-        table.add_schedule_record('2024-01-01', id2, 2)
-        table.add_schedule_record('2024-01-02', id1, 1)
-
-        assert table.get_all_data() == [(1, '2024-01-01', 1, 1), (2, '2024-01-01', 2, 2), (3, '2024-01-02', 1, 1)]
-
-        table.delete_by_id(1)
-        assert table.get_all_data() == [(2, '2024-01-01', 2, 2), (3, '2024-01-02', 1, 1)]
-
-        table.delete_by_id(1)
-        assert table.get_all_data() == [(2, '2024-01-01', 2, 2), (3, '2024-01-02', 1, 1)]
-
-    def test_delete_schedule_by_date(self, db_cursor):
-        exercises = ExercisesTable(db_cursor)
-        exercises.drop()
-        exercises.create()
-        id1 = exercises.add_exercise('A')
-        id2 = exercises.add_exercise('B')
-
-        table = ScheduleTable(db_cursor)
-        table.drop()
-        table.create()
-
-        table.add_schedule_record('2024-01-01', id1, 1)
-        table.add_schedule_record('2024-01-01', id2, 2)
-        table.add_schedule_record('2024-01-02', id1, 1)
-
-        assert table.get_all_data() == [(1, '2024-01-01', 1, 1), (2, '2024-01-01', 2, 2), (3, '2024-01-02', 1, 1)]
-
-        table.delete_schedule_by_date('2024-01-01')
-        assert table.get_all_data() == [(3, '2024-01-02', 1, 1)]
-
-        table.delete_schedule_by_date('2024-01-01')
-        assert table.get_all_data() == [(3, '2024-01-02', 1, 1)]
-    
-    def test_delete_schedule_by_exercise(self, db_cursor):
-        exercises = ExercisesTable(db_cursor)
-        exercises.drop()
-        exercises.create()
-        id1 = exercises.add_exercise('A')
-        id2 = exercises.add_exercise('B')
-
-        table = ScheduleTable(db_cursor)
-        table.drop()
-        table.create()
-
-        table.add_schedule_record('2024-01-01', id1, 1)
-        table.add_schedule_record('2024-01-01', id2, 2)
-        table.add_schedule_record('2024-01-02', id1, 1)
-
-        assert table.get_all_data() == [(1, '2024-01-01', 1, 1), (2, '2024-01-01', 2, 2), (3, '2024-01-02', 1, 1)]
-
-        table.delete_schedule_by_exercise(1)
-        assert table.get_all_data() == [(2, '2024-01-01', 2, 2)]
-
-        table.delete_schedule_by_exercise(1)
-        assert table.get_all_data() == [(2, '2024-01-01', 2, 2)]
-    
-    
+        deleted = schedule.delete_schedule_by_session(s1)
+        assert len(deleted) == 2
+        assert schedule.get_all_data() == [(3, s2, id1, 0)]
