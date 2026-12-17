@@ -14,7 +14,7 @@ from pathlib import Path
 
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.constants import ParseMode
-from telegram.error import BadRequest
+from telegram.error import BadRequest, NetworkError, TimedOut
 from telegram.ext import (
     Application,
     CallbackQueryHandler,
@@ -143,15 +143,40 @@ def grid(buttons: list[InlineKeyboardButton], width: int = 2) -> list[list[Inlin
     return [buttons[index:index + width] for index in range(0, len(buttons), width)]
 
 
+async def safe_answer(query, text: str | None = None, *, show_alert: bool = False) -> None:
+    """Acknowledge a button press without aborting the conversation on network blips."""
+    if query is None:
+        return
+    try:
+        await query.answer(text=text, show_alert=show_alert)
+    except (BadRequest, NetworkError, TimedOut) as error:
+        logger.info('Callback answer skipped: %s', error)
+
+
+async def _call_with_retry(action, *, attempts: int = 2):
+    last_error = None
+    for attempt in range(attempts):
+        try:
+            return await action()
+        except (NetworkError, TimedOut) as error:
+            last_error = error
+            logger.info('Telegram call failed (attempt %s/%s): %s', attempt + 1, attempts, error)
+        except BadRequest as error:
+            if 'not modified' in str(error).lower():
+                return None
+            raise
+    if last_error is not None:
+        logger.warning('Telegram call gave up: %s', last_error)
+    return None
+
+
 async def show(update: Update, context: ContextTypes.DEFAULT_TYPE, text: str, markup=None) -> None:
     """Edit the current wizard message. Drop the user's number so the chat stays put."""
     query = update.callback_query
     if query is not None and query.message is not None:
-        try:
-            await query.edit_message_text(text, reply_markup=markup, parse_mode=HTML)
-        except BadRequest as error:
-            if 'not modified' not in str(error).lower():
-                raise
+        await _call_with_retry(
+            lambda: query.edit_message_text(text, reply_markup=markup, parse_mode=HTML)
+        )
         context.user_data['prompt'] = (query.message.chat_id, query.message.message_id)
         return
 
@@ -159,7 +184,7 @@ async def show(update: Update, context: ContextTypes.DEFAULT_TYPE, text: str, ma
     if message is not None:
         try:
             await message.delete()
-        except BadRequest:
+        except (BadRequest, NetworkError, TimedOut):
             pass
 
     stored = context.user_data.get('prompt')
@@ -177,14 +202,31 @@ async def show(update: Update, context: ContextTypes.DEFAULT_TYPE, text: str, ma
             if 'not modified' in str(error).lower():
                 return
             logger.info('Prompt edit failed, sending a new message: %s', error)
+        except (NetworkError, TimedOut) as error:
+            logger.info('Prompt edit network error, retrying once: %s', error)
+            edited = await _call_with_retry(
+                lambda: context.bot.edit_message_text(
+                    text,
+                    chat_id=stored[0],
+                    message_id=stored[1],
+                    reply_markup=markup,
+                    parse_mode=HTML,
+                ),
+                attempts=1,
+            )
+            if edited is not None:
+                return
 
-    sent = await context.bot.send_message(
-        chat_id=update.effective_chat.id,
-        text=text,
-        reply_markup=markup,
-        parse_mode=HTML,
+    sent = await _call_with_retry(
+        lambda: context.bot.send_message(
+            chat_id=update.effective_chat.id,
+            text=text,
+            reply_markup=markup,
+            parse_mode=HTML,
+        )
     )
-    context.user_data['prompt'] = (sent.chat_id, sent.message_id)
+    if sent is not None:
+        context.user_data['prompt'] = (sent.chat_id, sent.message_id)
 
 
 async def ensure_authorized(update: Update) -> bool:
@@ -192,7 +234,7 @@ async def ensure_authorized(update: Update) -> bool:
     user = update.effective_user
     if not allowed or user is None or user.id not in allowed:
         if update.callback_query:
-            await update.callback_query.answer('Доступ запрещён.', show_alert=True)
+            await safe_answer(update.callback_query, 'Доступ запрещён.', show_alert=True)
         elif update.message:
             await update.message.reply_text('Доступ запрещён.')
         return False
@@ -202,29 +244,63 @@ async def ensure_authorized(update: Update) -> bool:
 def main_keyboard(has_open: bool) -> InlineKeyboardMarkup:
     rows = []
     if has_open:
-        rows.append([InlineKeyboardButton('Продолжить тренировку', callback_data='resume')])
+        rows.append([InlineKeyboardButton('▶️ Продолжить', callback_data='resume')])
     else:
-        rows.append([InlineKeyboardButton('Начать тренировку', callback_data='start_session')])
-    rows.append([InlineKeyboardButton('Записи', callback_data='hist')])
-    rows.append([InlineKeyboardButton('Новый тренажёр', callback_data='new_exercise')])
+        rows.append([InlineKeyboardButton('▶️ Начать тренировку', callback_data='start_session')])
+    rows.append([InlineKeyboardButton('📋 Записи', callback_data='hist')])
+    rows.append([InlineKeyboardButton('➕ Новый тренажёр', callback_data='new_exercise')])
     if has_open:
-        rows.append([InlineKeyboardButton('Закончить', callback_data='finish')])
+        rows.append([InlineKeyboardButton('⏹ Закончить', callback_data='finish')])
     return InlineKeyboardMarkup(rows)
 
 
-def exercises_keyboard(db: Database) -> InlineKeyboardMarkup:
-    rows = list(db.get_all_exercises())
+def build_exercise_picker(exercises: list[tuple]) -> tuple[str, InlineKeyboardMarkup, list[int]]:
+    """
+    Left-aligned grouped list in the message body, numbered buttons below.
+
+    Returns prompt text, keyboard and exercise ids in the same order as the numbers.
+    """
+    rows = list(exercises)
     rows.sort(key=lambda row: ((row[3] or '\uffff').casefold(), exercise_label(row).casefold()))
-    buttons = []
-    for row in rows:
-        label = exercise_label(row)
-        if row[3]:
-            label = f'{row[3]} · {label}'
-        buttons.append(InlineKeyboardButton(label, callback_data=f'ex:{row[0]}'))
-    keyboard = grid(buttons, 1)
-    keyboard.append([InlineKeyboardButton('Новый тренажёр', callback_data='new_exercise')])
-    keyboard.append([InlineKeyboardButton('Закончить', callback_data='finish')])
-    return InlineKeyboardMarkup(keyboard)
+
+    lines = ['<b>Выбери тренажёр</b>']
+    buttons: list[InlineKeyboardButton] = []
+    ordered_ids: list[int] = []
+    current_group = object()
+
+    for index, row in enumerate(rows, 1):
+        group = row[3] or 'Без группы'
+        if group != current_group:
+            current_group = group
+            lines.extend(['', f'<b>{esc(group)}</b>'])
+        lines.append(f'{index}. {esc(exercise_label(row))}')
+        ordered_ids.append(row[0])
+        buttons.append(InlineKeyboardButton(str(index), callback_data=f'ex:{row[0]}'))
+
+    if not rows:
+        lines.append('\nПока пусто. Добавь тренажёр.')
+
+    keyboard = grid(buttons, 5)
+    keyboard.append([InlineKeyboardButton('➕ Новый тренажёр', callback_data='new_exercise')])
+    keyboard.append([InlineKeyboardButton('⏹ Закончить', callback_data='finish')])
+    return '\n'.join(lines), InlineKeyboardMarkup(keyboard), ordered_ids
+
+
+def exercises_picker(db: Database) -> tuple[str, InlineKeyboardMarkup]:
+    text, markup, _ids = build_exercise_picker(db.get_all_exercises())
+    return text, markup
+
+
+async def show_exercise_picker(
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE,
+    db: Database,
+    note: str | None = None,
+) -> None:
+    text, markup = exercises_picker(db)
+    if note:
+        text = f'{note}\n\n{text}'
+    await show(update, context, text, markup)
 
 
 def after_set_keyboard(can_repeat: bool) -> InlineKeyboardMarkup:
@@ -235,10 +311,10 @@ def after_set_keyboard(can_repeat: bool) -> InlineKeyboardMarkup:
         InlineKeyboardButton('Удалить последний', callback_data='dellast'),
         InlineKeyboardButton('Исправить', callback_data='fix_last'),
     ])
-    rows.append([InlineKeyboardButton('Другой тренажёр', callback_data='next_exercise')])
+    rows.append([InlineKeyboardButton('📋 Другой тренажёр', callback_data='next_exercise')])
     rows.append([
-        InlineKeyboardButton('Настройки', callback_data='settings'),
-        InlineKeyboardButton('Закончить', callback_data='finish'),
+        InlineKeyboardButton('⚙️ Настройки', callback_data='settings'),
+        InlineKeyboardButton('⏹ Закончить', callback_data='finish'),
     ])
     return InlineKeyboardMarkup(rows)
 
@@ -326,7 +402,7 @@ async def menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> i
     if not await ensure_authorized(update):
         return ConversationHandler.END
     query = update.callback_query
-    await query.answer()
+    await safe_answer(query)
     data = query.data
     db = get_db(context)
 
@@ -334,10 +410,9 @@ async def menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> i
         session = db.open_session()
         context.user_data['session_id'] = session[0]
         context.user_data['editing_set_id'] = None
-        await show(
-            update, context,
-            f'Тренировка <code>{esc(session[1])}</code>.\nВыбери тренажёр.',
-            exercises_keyboard(db),
+        await show_exercise_picker(
+            update, context, db,
+            note=f'Тренировка <code>{esc(session[1])}</code>.',
         )
         return CHOOSE_EXERCISE
 
@@ -345,10 +420,9 @@ async def menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> i
         session = db.get_open_session() or db.open_session()
         context.user_data['session_id'] = session[0]
         context.user_data['editing_set_id'] = None
-        await show(
-            update, context,
-            f'Продолжаем <code>{esc(session[1])}</code>.\nВыбери тренажёр.',
-            exercises_keyboard(db),
+        await show_exercise_picker(
+            update, context, db,
+            note=f'Продолжаем <code>{esc(session[1])}</code>.',
         )
         return CHOOSE_EXERCISE
 
@@ -445,7 +519,7 @@ async def choose_exercise(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     if not await ensure_authorized(update):
         return ConversationHandler.END
     query = update.callback_query
-    await query.answer()
+    await safe_answer(query)
     data = query.data
     db = get_db(context)
 
@@ -456,14 +530,14 @@ async def choose_exercise(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         await show(update, context, '<b>Название</b> тренажёра:')
         return NEW_NAME
     if data == 'next_exercise':
-        await show(update, context, 'Выбери тренажёр.', exercises_keyboard(db))
+        await show_exercise_picker(update, context, db)
         return CHOOSE_EXERCISE
     if data == 'settings':
         return await show_settings(update, context)
     if data.startswith('ex:'):
         exercise = db.get_exercise_by_id(int(data.split(':', 1)[1]))
         if exercise is None:
-            await show(update, context, 'Упражнение не найдено.', exercises_keyboard(db))
+            await show_exercise_picker(update, context, db, note='Упражнение не найдено.')
             return CHOOSE_EXERCISE
         session_id = context.user_data.get('session_id')
         if session_id is None:
@@ -508,12 +582,12 @@ async def delete_last(update, context) -> int:
     exercise = db.get_exercise_by_id(context.user_data['exercise_id'])
     sets = db.get_sets_for_exercise(exercise[1], session_id=context.user_data.get('session_id'))
     if not sets:
-        await show(update, context, 'Удалять нечего.', exercises_keyboard(db))
+        await show_exercise_picker(update, context, db, note='Удалять нечего.')
         return CHOOSE_EXERCISE
     db.delete_set_by_id(sets[-1][0])
     remaining = db.get_sets_for_exercise(exercise[1], session_id=context.user_data.get('session_id'))
     if not remaining:
-        await show(update, context, f'Подход удалён.\n\nВыбери тренажёр.', exercises_keyboard(db))
+        await show_exercise_picker(update, context, db, note='Подход удалён.')
         return CHOOSE_EXERCISE
     current_reference(db, context)
     await show(
@@ -542,7 +616,7 @@ async def on_weight_choice(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     if not await ensure_authorized(update):
         return ConversationHandler.END
     query = update.callback_query
-    await query.answer()
+    await safe_answer(query)
     data = query.data
     db = get_db(context)
     exercise = db.get_exercise_by_id(context.user_data['exercise_id'])
@@ -560,7 +634,7 @@ async def on_weight_choice(update: Update, context: ContextTypes.DEFAULT_TYPE) -
                 after_set_keyboard(True),
             )
         else:
-            await show(update, context, 'Выбери тренажёр.', exercises_keyboard(db))
+            await show_exercise_picker(update, context, db)
         return CHOOSE_EXERCISE
     _prefix, raw = data.split(':', 1)
     if context.user_data.get('exercise_type') == STRENGTH:
@@ -622,7 +696,7 @@ async def on_reps_choice(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     if not await ensure_authorized(update):
         return ConversationHandler.END
     query = update.callback_query
-    await query.answer()
+    await safe_answer(query)
     data = query.data
     db = get_db(context)
     exercise = db.get_exercise_by_id(context.user_data['exercise_id'])
@@ -672,7 +746,7 @@ async def receive_feeling_callback(update: Update, context: ContextTypes.DEFAULT
     if not await ensure_authorized(update):
         return ConversationHandler.END
     query = update.callback_query
-    await query.answer()
+    await safe_answer(query)
     if query.data == 'back_reps':
         db = get_db(context)
         exercise = db.get_exercise_by_id(context.user_data['exercise_id'])
@@ -809,7 +883,7 @@ async def settings_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) 
     if not await ensure_authorized(update):
         return ConversationHandler.END
     query = update.callback_query
-    await query.answer()
+    await safe_answer(query)
     data = query.data
     items = context.user_data.get('settings_items') or []
     if data == 'cfgback':
@@ -817,12 +891,15 @@ async def settings_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         exercise = db.get_exercise_by_id(context.user_data['exercise_id'])
         current_reference(db, context)
         can_repeat = bool(context.user_data.get('today_sets'))
-        await show(
-            update, context,
-            exercise_card(context, exercise, 'Что дальше?'),
-            after_set_keyboard(can_repeat) if can_repeat else exercises_keyboard(db),
-        )
-        return CHOOSE_EXERCISE if can_repeat else CHOOSE_EXERCISE
+        if can_repeat:
+            await show(
+                update, context,
+                exercise_card(context, exercise, 'Что дальше?'),
+                after_set_keyboard(True),
+            )
+        else:
+            await show_exercise_picker(update, context, db)
+        return CHOOSE_EXERCISE
     if data == 'cfgadd':
         context.user_data['setting_index'] = None
         await show(update, context, '<b>Название параметра</b>, например седло:')
@@ -875,7 +952,7 @@ async def setting_value_callback(update: Update, context: ContextTypes.DEFAULT_T
     if not await ensure_authorized(update):
         return ConversationHandler.END
     query = update.callback_query
-    await query.answer()
+    await safe_answer(query)
     if query.data == 'cfgback':
         return await show_settings(update, context)
     value = float(query.data.split(':', 1)[1])
@@ -914,10 +991,7 @@ async def history_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         return ConversationHandler.END
     query = update.callback_query
     if query is not None:
-        try:
-            await query.answer()
-        except BadRequest:
-            pass
+        await safe_answer(query)
     data = query.data if query else 'hist'
     db = get_db(context)
 
@@ -1090,7 +1164,7 @@ async def new_type(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     if not await ensure_authorized(update):
         return ConversationHandler.END
     query = update.callback_query
-    await query.answer()
+    await safe_answer(query)
     exercise_type = query.data.split(':', 1)[1]
     context.user_data['new_exercise']['type'] = exercise_type
     if exercise_type == CARDIO:
@@ -1112,7 +1186,7 @@ async def new_weight_type(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
     if not await ensure_authorized(update):
         return ConversationHandler.END
     query = update.callback_query
-    await query.answer()
+    await safe_answer(query)
     context.user_data['new_exercise']['weight_type'] = query.data.split(':', 1)[1]
     await show(update, context, 'Шаг веса, <code>ok</code> = 2.5:')
     return NEW_STEP
@@ -1160,10 +1234,9 @@ async def new_settings(update: Update, context: ContextTypes.DEFAULT_TYPE) -> in
         logger.exception('Failed to add exercise')
         await show(update, context, humanize_error(exc))
         return MENU
-    await show(
-        update, context,
-        f"Тренажёр <b>{esc(payload['name'])}</b> добавлен.",
-        exercises_keyboard(db),
+    await show_exercise_picker(
+        update, context, db,
+        note=f"Тренажёр <b>{esc(payload['name'])}</b> добавлен.",
     )
     return CHOOSE_EXERCISE
 
