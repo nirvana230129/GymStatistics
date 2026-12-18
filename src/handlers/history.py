@@ -4,24 +4,45 @@ from __future__ import annotations
 
 from datetime import date
 
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram import InlineKeyboardMarkup, Update
 from telegram.ext import ContextTypes
 
+from dates import WEEKDAYS
 from handlers.common import HISTORY, MENU, esc, get_db, safe_answer, show
 from handlers.prompts import (
     open_measure_prompt,
     remember_exercise,
     show_main_menu,
 )
-from handlers.ui import format_set, grid, set_dict
+from handlers.ui import BACK, HOME, button, format_set, grid, set_dict
+from stats import (
+    format_duration,
+    format_exercise_summary,
+    summarize_session,
+)
+from bot_choices import fmt_num
 
 PAGE_SIZE = 8
-WEEKDAYS = ('пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс')
 
 
 def _date_label(iso_day: str) -> str:
     day = date.fromisoformat(iso_day)
     return f'{iso_day} · {WEEKDAYS[day.weekday()]}'
+
+
+def format_day_summary(log: list[dict]) -> str:
+    """One line with the totals of a workout: exercises, sets, volume, distance, duration."""
+    summary = summarize_session(log)
+    if not summary['sets']:
+        return ''
+    parts = [f"{summary['exercises']} упр.", f"{summary['sets']} подх."]
+    if summary['volume']:
+        parts.append(f"объём {fmt_num(round(summary['volume']))} кг")
+    if summary['distance']:
+        parts.append(f"{summary['distance']:.1f} км")
+    if summary['minutes'] is not None:
+        parts.append(f"⏱ {format_duration(summary['minutes'])}")
+    return ' · '.join(parts)
 
 
 async def show_history_dates(update, context, page: int = 0) -> int:
@@ -35,18 +56,18 @@ async def show_history_dates(update, context, page: int = 0) -> int:
     page = min(max(page, 0), pages - 1)
     chunk = dates[page * PAGE_SIZE:(page + 1) * PAGE_SIZE]
     rows = [
-        [InlineKeyboardButton(_date_label(item.isoformat()), callback_data=f'hd:{item.isoformat()}')]
+        [button(_date_label(item.isoformat()), f'hd:{item.isoformat()}')]
         for item in chunk
     ]
     nav = []
     if page > 0:
-        nav.append(InlineKeyboardButton('◀️ Новее', callback_data=f'histp:{page - 1}'))
+        nav.append(button('◀️ Новее', f'histp:{page - 1}'))
     if page < pages - 1:
-        nav.append(InlineKeyboardButton('Старше ▶️', callback_data=f'histp:{page + 1}'))
+        nav.append(button('Старше ▶️', f'histp:{page + 1}'))
     if nav:
         rows.append(nav)
-    rows.append([InlineKeyboardButton('В меню', callback_data='histmenu')])
-    title = f'<b>Записи</b> · {page + 1}/{pages}' if pages > 1 else '<b>Записи</b>'
+    rows.append([button(HOME, 'histmenu')])
+    title = f'<b>📋 Записи</b> · {page + 1}/{pages}' if pages > 1 else '<b>📋 Записи</b>'
     await show(update, context, title, InlineKeyboardMarkup(rows))
     return HISTORY
 
@@ -65,6 +86,15 @@ async def history_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         await show_main_menu(update, context)
         return MENU
 
+    if data.startswith('hdate:'):
+        from handlers.workout_date import MOVE, show_date_picker
+
+        session = db.get_session_by_date(date.fromisoformat(data.split(':', 1)[1]))
+        if session is None:
+            return await show_history_dates(update, context)
+        context.user_data['date_move_session'] = session.id
+        return await show_date_picker(update, context, mode=MOVE)
+
     if data.startswith('hddelok:'):
         workout_date = date.fromisoformat(data.split(':', 1)[1])
         session = db.get_session_by_date(workout_date)
@@ -78,10 +108,11 @@ async def history_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         workout_date = data.split(':', 1)[1]
         await show(
             update, context,
-            f'Удалить всю тренировку <code>{esc(workout_date)}</code>?',
+            f'Удалить всю тренировку <code>{esc(workout_date)}</code> со всеми подходами?\n'
+            'Это нельзя отменить.',
             InlineKeyboardMarkup([
-                [InlineKeyboardButton('Да, удалить', callback_data=f'hddelok:{workout_date}')],
-                [InlineKeyboardButton('Назад', callback_data=f'hd:{workout_date}')],
+                [button('🗑 Да, удалить', f'hddelok:{workout_date}')],
+                [button(BACK, f'hd:{workout_date}')],
             ]),
         )
         return HISTORY
@@ -90,7 +121,7 @@ async def history_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         db.delete_set_by_id(int(data.split(':', 1)[1]))
         target = context.user_data.get('history_target')
         if target:
-            return await show_history_exercise(update, context, target[0], target[1], 'Подход удалён')
+            return await show_history_exercise(update, context, target[0], target[1], 'Подход удалён.')
         return await show_history_dates(update, context)
 
     if data.startswith('hdelxok:'):
@@ -98,7 +129,7 @@ async def history_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         exercise = db.get_exercise_by_id(int(exercise_id))
         if exercise is not None:
             db.delete_workout(date.fromisoformat(workout_date), exercise.name)
-        return await show_history_day(update, context, workout_date, 'Упражнение убрано из дня')
+        return await show_history_day(update, context, workout_date, 'Упражнение убрано из дня.')
 
     if data.startswith('hdelx:'):
         _prefix, workout_date, exercise_id = data.split(':')
@@ -108,8 +139,8 @@ async def history_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -
             update, context,
             f'Убрать <b>{esc(label)}</b> из дня <code>{esc(workout_date)}</code> со всеми подходами?',
             InlineKeyboardMarkup([
-                [InlineKeyboardButton('Да, убрать', callback_data=f'hdelxok:{workout_date}:{exercise_id}')],
-                [InlineKeyboardButton('Назад', callback_data=f'he:{workout_date}:{exercise_id}')],
+                [button('🗑 Да, убрать', f'hdelxok:{workout_date}:{exercise_id}')],
+                [button(BACK, f'he:{workout_date}:{exercise_id}')],
             ]),
         )
         return HISTORY
@@ -133,18 +164,25 @@ async def show_history_day(update, context, workout_date: str, note: str | None 
     lines = [f'<b>{esc(_date_label(workout_date))}</b>']
     if note:
         lines.extend(['', esc(note)])
+    totals = format_day_summary(log)
+    if totals:
+        lines.append(esc(totals))
     if not log:
         lines.append('\nПусто.')
+    else:
+        lines.append('')
+        for item in log:
+            label = db.get_exercise_by_id(item['exercise_id']).label
+            lines.append(f'<b>{esc(label)}</b> — {esc(format_exercise_summary(item))}')
+
     buttons = [
-        InlineKeyboardButton(
-            f"{item['alias'] or item['name']} · {len(item['sets'])}",
-            callback_data=f"he:{workout_date}:{item['exercise_id']}",
-        )
+        button(db.get_exercise_by_id(item['exercise_id']).label, f"he:{workout_date}:{item['exercise_id']}")
         for item in log
     ]
     rows = grid(buttons, 1)
-    rows.append([InlineKeyboardButton('Удалить день', callback_data=f'hddel:{workout_date}')])
-    rows.append([InlineKeyboardButton('К датам', callback_data='hist')])
+    rows.append([button('📅 Изменить дату', f'hdate:{workout_date}')])
+    rows.append([button('🗑 Удалить день…', f'hddel:{workout_date}')])
+    rows.append([button(BACK, 'hist')])
     await show(update, context, '\n'.join(lines), InlineKeyboardMarkup(rows))
     return HISTORY
 
@@ -158,23 +196,21 @@ async def show_history_exercise(
     exercise = db.get_exercise_by_id(exercise_id)
     context.user_data['history_target'] = (workout_date, exercise_id)
     if item is None or exercise is None:
-        return await show_history_day(update, context, workout_date, note or 'Упражнения в этот день нет')
+        return await show_history_day(update, context, workout_date, note or 'Упражнения в этот день нет.')
 
-    lines = [f'<b>{esc(exercise.label)}</b>', esc(workout_date)]
+    lines = [f'<b>{esc(exercise.label)}</b>', esc(_date_label(workout_date))]
     if note:
         lines.extend(['', esc(note)])
+    lines.append('')
     rows = []
     for index, item_set in enumerate(item['sets'], 1):
-        lines.append(f'{index}. {esc(format_set(item_set))}')
+        lines.append(f'{index}. {esc(format_set(item_set, exercise))}')
         rows.append([
-            InlineKeyboardButton(f'Править {index}', callback_data=f"hs:{item_set['id']}"),
-            InlineKeyboardButton(f'Удалить {index}', callback_data=f"hdels:{item_set['id']}"),
+            button(f'✏️ Править {index}', f"hs:{item_set['id']}"),
+            button(f'🗑 Удалить {index}', f"hdels:{item_set['id']}"),
         ])
-    rows.append([InlineKeyboardButton(
-        'Убрать упражнение из дня',
-        callback_data=f'hdelx:{workout_date}:{exercise_id}',
-    )])
-    rows.append([InlineKeyboardButton('К дню', callback_data=f'hd:{workout_date}')])
+    rows.append([button('🗑 Убрать упражнение из дня…', f'hdelx:{workout_date}:{exercise_id}')])
+    rows.append([button(BACK, f'hd:{workout_date}')])
     await show(update, context, '\n'.join(lines), InlineKeyboardMarkup(rows))
     return HISTORY
 
@@ -185,7 +221,7 @@ async def begin_history_edit(update, context, set_id: int) -> int:
     target = context.user_data.get('history_target')
     exercise = db.get_exercise_by_id(target[1]) if target else None
     if row is None or exercise is None:
-        await show(update, context, 'Подход не найден.')
+        await show(update, context, 'Подход не найден.', InlineKeyboardMarkup([[button(BACK, 'hist')]]))
         return HISTORY
     # Keep the active workout's session_id: only the set being edited belongs to the past.
     remember_exercise(context, exercise, None)
@@ -193,5 +229,5 @@ async def begin_history_edit(update, context, set_id: int) -> int:
     context.user_data['return_to'] = f'{target[0]}|{target[1]}'
     context.user_data['suggestion'] = set_dict(row)
     context.user_data['today_sets'] = []
-    context.user_data['previous_last'] = None
+    context.user_data['previous_sets'] = []
     return await open_measure_prompt(update, context, exercise)

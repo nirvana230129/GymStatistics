@@ -40,6 +40,12 @@ class FakeBot(ExtBot):
     def last_screen(self) -> str:
         return self.screens()[-1]
 
+    def last_button_texts(self) -> list[str]:
+        for endpoint, data in reversed(self._calls):
+            if endpoint in ('sendMessage', 'editMessageText') and data.get('reply_markup'):
+                return [b.text for row in data['reply_markup'].inline_keyboard for b in row]
+        return []
+
     def last_buttons(self) -> list[str]:
         for endpoint, data in reversed(self._calls):
             if endpoint in ('sendMessage', 'editMessageText') and data.get('reply_markup'):
@@ -94,6 +100,7 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setenv('GYM_STATE_PATH', str(tmp_path / 'state.pickle'))
     seed = Database(str(tmp_path / 'gym.db'))
     seed.add_exercise('Lat Pulldown', alias='Широчайшие', target_muscle_group='Спина')
+    seed.set_body_weight(date.today(), 80.0)  # a fresh measurement: no weight question
     seed.close()
     return tmp_path
 
@@ -229,12 +236,12 @@ def test_history_flow_lists_days_and_opens_a_set(env):
             assert 'hd:2025-03-01' in bot.last_buttons()
             await chat.press('hd:2025-03-01')
             await chat.press(f'he:2025-03-01:{exercise_id}')
-            assert '40 kg × 10' in bot.last_screen()
+            assert '40 кг × 10' in bot.last_screen()
             await chat.press(f'hs:{set_id}')
             await chat.press('w:45')
             await chat.press('r:8')
             await chat.press('feel:2')
-            assert '45 kg × 8' in bot.last_screen()
+            assert '45 кг × 8' in bot.last_screen()
             assert db.get_set(set_id).weight == 45.0
         finally:
             await application.shutdown()

@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 import pytest
 import sqlite3
@@ -31,7 +31,7 @@ class TestExercises:
         row = db.get_exercise('A')
         assert isinstance(row, Exercise)
         assert row.weight_step == DEFAULT_WEIGHT_STEP
-        assert row.label == 'a'
+        assert row.label == 'A (a)'
         assert db.get_exercise('C').label == 'C'
         assert row[7] == DEFAULT_WEIGHT_STEP  # tuple indexing still works
 
@@ -76,7 +76,7 @@ class TestSets:
 
     def test_sets_get_a_timestamp(self, db):
         db.add_exercise('A')
-        session = db.open_session(date(2025, 3, 27))
+        session = db.open_session(date.today())
         db.add_set('A', weight=40, repetitions=10, session_id=session.id)
         db.add_set('A', weight=40, repetitions=10, session_id=session.id, created_at='2025-03-27 10:00:00')
 
@@ -84,6 +84,14 @@ class TestSets:
         assert datetime.fromisoformat(first.created_at).date() == datetime.now().date()
         assert second.created_at == '2025-03-27 10:00:00'
         assert db.last_set_time(session.id) >= datetime.fromisoformat(second.created_at)
+
+    def test_sets_of_a_backdated_workout_have_no_clock_time(self, db):
+        db.add_exercise('A')
+        session = db.open_session(date.today() - timedelta(days=2))
+        db.add_set('A', weight=40, repetitions=10, session_id=session.id)
+
+        assert db.get_sets_for_exercise('A', session_id=session.id)[0].created_at is None
+        assert db.last_set_time(session.id) is None
 
     def test_last_set_time_is_none_without_sets(self, db):
         session = db.open_session(date(2025, 3, 27))
@@ -158,8 +166,8 @@ class TestSessions:
 class TestReports:
     def test_session_log_carries_types_for_summaries(self, db):
         db.add_exercise('Pull', weight_type=ASSISTED)
-        log_sets(db, date(2025, 3, 27), 'Pull', [(14, 8, 4)])
-        entry = db.session_log(date(2025, 3, 27))[0]
+        log_sets(db, date.today(), 'Pull', [(14, 8, 4)])
+        entry = db.session_log(date.today())[0]
         assert entry['type'] == STRENGTH
         assert entry['weight_type'] == ASSISTED
         assert entry['sets'][0]['created_at']
@@ -222,7 +230,7 @@ class TestBackup:
             row = upgraded.get_all_workouts()[0]
             assert row.weight == 45.0
             assert row.created_at is None
-            upgraded.add_set('A', weight=46, repetitions=10, session_id=upgraded.open_session(date(2025, 4, 1)).id)
+            upgraded.add_set('A', weight=46, repetitions=10, session_id=upgraded.open_session(date.today()).id)
             assert upgraded.get_all_workouts()[-1].created_at is not None
         finally:
             upgraded.close()

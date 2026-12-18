@@ -80,7 +80,7 @@ class TestExercises:
     def test_get_exercise(self, exercises_table):
         exercises_table.add_exercise(**self.exercise1)
         assert exercises_table.get_exercise('A') == (
-            1, 'A', 'a', 'z', STRENGTH, NORMAL, 'seat: 4', DEFAULT_WEIGHT_STEP
+            1, 'A', 'a', 'z', STRENGTH, NORMAL, 'seat: 4', DEFAULT_WEIGHT_STEP, 0
         )
 
     def test_update_settings_and_step(self, exercises_table):
@@ -96,5 +96,5 @@ class TestExercises:
         exercises_table.add_exercise(**self.exercise2)
         exercises_table.delete_by_id(1)
         assert exercises_table.get_all_data() == [
-            (2, 'B', 'b', None, STRENGTH, NORMAL, None, DEFAULT_WEIGHT_STEP)
+            (2, 'B', 'b', None, STRENGTH, NORMAL, None, DEFAULT_WEIGHT_STEP, 0)
         ]

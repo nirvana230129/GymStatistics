@@ -16,7 +16,7 @@ import warnings
 from pathlib import Path
 
 from dotenv import load_dotenv
-from telegram import Update
+from telegram import BotCommand, Update
 from telegram.warnings import PTBUserWarning
 from telegram.ext import (
     Application,
@@ -31,10 +31,14 @@ from telegram.ext import (
 )
 
 from backup import safe_snapshot
-from handlers import history, menu, new_exercise, progress, session, settings
+from handlers import body, history, machines, menu, new_exercise, progress, session, settings, workout_date
 from handlers.common import (
+    BODY_WEIGHT,
     CHOOSE_EXERCISE,
+    DATE_PICK,
     HISTORY,
+    MACHINE_INPUT,
+    MACHINES,
     MENU,
     NEW_ALIAS,
     NEW_GROUP,
@@ -76,7 +80,10 @@ def build_conversation() -> ConversationHandler:
     return ConversationHandler(
         name='gym',
         persistent=True,
-        entry_points=[CommandHandler('start', menu.cmd_start)],
+        entry_points=[
+            CommandHandler('start', menu.cmd_start),
+            CommandHandler('cancel', menu.cmd_cancel),
+        ],
         states={
             MENU: [
                 CallbackQueryHandler(history.history_callback, pattern=r'^hist$'),
@@ -84,27 +91,53 @@ def build_conversation() -> ConversationHandler:
             ],
             CHOOSE_EXERCISE: [CallbackQueryHandler(session.choose_exercise)],
             SET_WEIGHT: [
-                CallbackQueryHandler(session.on_weight_choice, pattern=r'^(w|t):|^back_after$|^settings$'),
+                CallbackQueryHandler(
+                    session.on_weight_choice, pattern=r'^(w|t):|^back_after$|^settings$|^plan$'
+                ),
                 MessageHandler(TEXT, session.receive_weight),
             ],
             SET_REPS: [
-                CallbackQueryHandler(session.on_reps_choice, pattern=r'^(r|s):|^back_weight$'),
+                CallbackQueryHandler(
+                    session.on_reps_choice, pattern=r'^(r|s):|^back_weight$|^back_after$'
+                ),
                 MessageHandler(TEXT, session.receive_reps),
             ],
             SET_FEELING: [
-                CallbackQueryHandler(session.receive_feeling_callback, pattern=r'^feel:|^back_reps$'),
+                CallbackQueryHandler(
+                    session.receive_feeling_callback, pattern=r'^feel:|^back_reps$|^legend$'
+                ),
                 MessageHandler(TEXT, session.receive_feeling_text),
             ],
             SETTINGS: [CallbackQueryHandler(settings.settings_callback, pattern=r'^cfg')],
-            SETTING_NAME: [MessageHandler(TEXT, settings.setting_name)],
+            SETTING_NAME: [
+                CallbackQueryHandler(settings.setting_name_cancel, pattern=r'^cfg'),
+                MessageHandler(TEXT, settings.setting_name),
+            ],
             SETTING_VALUE: [
                 CallbackQueryHandler(settings.setting_value_callback, pattern=r'^cfg'),
                 MessageHandler(TEXT, settings.setting_value_text),
             ],
             HISTORY: [CallbackQueryHandler(history.history_callback)],
-            PROGRESS: [CallbackQueryHandler(progress.progress_callback, pattern=r'^pg')],
+            PROGRESS: [CallbackQueryHandler(progress.progress_callback, pattern=r'^pg:|^pgmenu$')],
+            DATE_PICK: [
+                CallbackQueryHandler(workout_date.date_callback, pattern=r'^dp'),
+                MessageHandler(TEXT, workout_date.date_text),
+            ],
+            BODY_WEIGHT: [
+                CallbackQueryHandler(body.body_callback, pattern=r'^bw'),
+                MessageHandler(TEXT, body.body_text),
+            ],
+            MACHINES: [CallbackQueryHandler(machines.machines_callback, pattern=r'^mx')],
+            MACHINE_INPUT: [
+                CallbackQueryHandler(machines.machines_callback, pattern=r'^mx'),
+                MessageHandler(TEXT, machines.machine_text),
+            ],
             NEW_NAME: [NEW_CANCEL, MessageHandler(TEXT, new_exercise.new_name)],
-            NEW_ALIAS: [NEW_CANCEL, MessageHandler(TEXT, new_exercise.new_alias)],
+            NEW_ALIAS: [
+                NEW_CANCEL,
+                CallbackQueryHandler(new_exercise.new_alias_skip, pattern=r'^newskip$'),
+                MessageHandler(TEXT, new_exercise.new_alias),
+            ],
             NEW_GROUP: [
                 NEW_CANCEL,
                 CallbackQueryHandler(new_exercise.new_group_callback, pattern=r'^grp:'),
@@ -115,15 +148,30 @@ def build_conversation() -> ConversationHandler:
                 NEW_CANCEL,
                 CallbackQueryHandler(new_exercise.new_weight_type, pattern=r'^wtype:'),
             ],
-            NEW_STEP: [NEW_CANCEL, MessageHandler(TEXT, new_exercise.new_step)],
+            NEW_STEP: [
+                NEW_CANCEL,
+                CallbackQueryHandler(new_exercise.new_step_callback, pattern=r'^step:'),
+                MessageHandler(TEXT, new_exercise.new_step),
+            ],
         },
-        fallbacks=[CommandHandler('start', menu.cmd_start)],
+        fallbacks=[
+            CommandHandler('start', menu.cmd_start),
+            CommandHandler('cancel', menu.cmd_cancel),
+        ],
         allow_reentry=True,
     )
 
 
 async def _post_init(application: Application) -> None:
     safe_snapshot(open_db(application), backup_dir())
+    try:
+        await application.bot.set_my_commands([
+            BotCommand('start', 'Меню'),
+            BotCommand('cancel', 'Отменить ввод и вернуться в меню'),
+            BotCommand('export', 'Выгрузить всю историю (JSON)'),
+        ])
+    except Exception:  # a missing command list must never stop the bot
+        logger.warning('Could not register the command list', exc_info=True)
 
 
 def build_application(bot=None) -> Application:
@@ -144,6 +192,8 @@ def build_application(bot=None) -> Application:
     application.add_handler(TypeHandler(Update, auth_gate), group=-1)
     application.add_handler(CommandHandler('export', menu.export_command))
     application.add_handler(build_conversation())
+    # Chart buttons work from any state (they only redraw their own message).
+    application.add_handler(CallbackQueryHandler(progress.range_callback, pattern=r'^pgr:'))
     # Anything the conversation did not claim (old buttons, text after a restart).
     application.add_handler(CallbackQueryHandler(menu.stale_callback))
     application.add_handler(MessageHandler(TEXT, menu.stray_text))

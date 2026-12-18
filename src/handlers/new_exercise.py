@@ -1,14 +1,22 @@
-"""Wizard for adding a machine: name -> alias -> muscle group -> type -> weight type -> step."""
+"""Wizard for adding a machine: name -> nickname -> muscle group -> type -> weight type -> step."""
 
 from __future__ import annotations
 
 import logging
 
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram import InlineKeyboardMarkup, Update
 from telegram.ext import ContextTypes
 
-from bot_choices import humanize_error, parse_number
-from database.tables.exercises import CARDIO, DEFAULT_WEIGHT_STEP, NORMAL, STRENGTH
+from bot_choices import STEP_CHOICES, fmt_num, humanize_error, parse_number
+from catalog import canonical_group, group_options
+from database.tables.exercises import (
+    ASSISTED,
+    BODYWEIGHT,
+    CARDIO,
+    DEFAULT_WEIGHT_STEP,
+    NORMAL,
+    STRENGTH,
+)
 from handlers.common import (
     ACCEPT_DEFAULT,
     MENU,
@@ -24,24 +32,61 @@ from handlers.common import (
     show,
 )
 from handlers.prompts import show_exercise_picker, show_main_menu
-from handlers.ui import cancel_markup, grid
+from handlers.ui import CANCEL, button, cancel_markup, grid
 
 logger = logging.getLogger(__name__)
+
+WEIGHT_TYPE_HELP = (
+    '<b>Как считается вес?</b>\n'
+    '• <b>Обычный</b> — вес на тренажёре или штанге\n'
+    '• <b>Гравитрон</b> — тренажёр помогает: чем больше «вес», тем легче\n'
+    '• <b>Свой вес</b> — подтягивания, отжимания: считаются только повторы'
+)
+STEP_HELP = (
+    '<b>Шаг веса</b> — на сколько кг меняется вес между соседними ступенями тренажёра '
+    '(или блинами). По нему бот предлагает следующий вес: плюс шаг, если было легко, '
+    'и минус шаг, если было тяжело.\n\n'
+    'Выбери кнопкой или напиши число.'
+)
 
 
 def _payload(context) -> dict:
     return context.user_data.setdefault('new_exercise', {})
 
 
-async def begin_new_exercise(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+async def begin_new_exercise(
+    update: Update, context: ContextTypes.DEFAULT_TYPE, origin: str = 'workout'
+) -> int:
     context.user_data['new_exercise'] = {}
-    await show(update, context, '<b>Название</b> тренажёра:', cancel_markup())
+    context.user_data['new_origin'] = origin
+    await show(
+        update, context,
+        '<b>Название</b> тренажёра — настоящее, например <i>Pec Deck</i> или <i>Жим ногами</i>:',
+        cancel_markup(),
+    )
     return NEW_NAME
+
+
+async def _leave(update, context, note: str | None = None) -> int:
+    """Where to go after the wizard ends: the machines list or the workout screen."""
+    origin = context.user_data.pop('new_origin', 'workout')
+    if origin == 'machines':
+        from handlers.machines import show_machines
+
+        return await show_machines(update, context, note=note)
+    if context.user_data.get('session_id') is not None:
+        return await show_exercise_picker(update, context, get_db(context), note=note)
+    await show_main_menu(update, context, note=note)
+    return MENU
 
 
 async def new_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     await safe_answer(update.callback_query)
     context.user_data.pop('new_exercise', None)
+    origin = context.user_data.get('new_origin', 'workout')
+    if origin == 'machines':
+        return await _leave(update, context)
+    context.user_data.pop('new_origin', None)
     await show_main_menu(update, context)
     return MENU
 
@@ -51,48 +96,67 @@ async def new_name(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     if not name:
         await show(update, context, 'Название не может быть пустым.', cancel_markup())
         return NEW_NAME
-    if get_db(context).get_exercise(name) is not None:
-        await show(update, context, 'Такой тренажёр уже есть. Другое название:', cancel_markup())
+    existing = get_db(context).get_exercise(name)
+    if existing is not None:
+        where = ' Он в архиве — верни его в «🛠 Тренажёры».' if existing.archived else ''
+        await show(update, context, f'Такой тренажёр уже есть.{where}\nДругое название:', cancel_markup())
         return NEW_NAME
     _payload(context)['name'] = name
-    await show(update, context, 'Псевдоним или <code>-</code>:', cancel_markup())
+    await show(
+        update, context,
+        'Как ты его <b>называешь сам</b> (псевдоним)? Он будет показан в скобках. Можно пропустить.',
+        InlineKeyboardMarkup([
+            [button('⏭ Пропустить', 'newskip')],
+            [button(CANCEL, 'newcancel')],
+        ]),
+    )
     return NEW_ALIAS
+
+
+async def _ask_group(update, context) -> int:
+    groups = group_options(get_db(context).get_muscle_groups())
+    context.user_data['group_options'] = groups
+    buttons = [button(group, f'grp:{index}') for index, group in enumerate(groups)]
+    keyboard = grid(buttons, 2)
+    keyboard.append([button('Без группы', 'grp:-')])
+    keyboard.append([button(CANCEL, 'newcancel')])
+    await show(
+        update, context,
+        '<b>Группа мышц</b> (сверху вниз). Выбери кнопкой или напиши свою.',
+        InlineKeyboardMarkup(keyboard),
+    )
+    return NEW_GROUP
 
 
 async def new_alias(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     text = update.message.text.strip()
     alias = None if text in ('-', '') else text
     if alias is not None and get_db(context).get_exercise(alias) is not None:
-        await show(update, context, 'Такое имя уже занято. Другой псевдоним или <code>-</code>:', cancel_markup())
+        await show(
+            update, context,
+            'Такое имя уже занято. Другой псевдоним или пропусти:',
+            InlineKeyboardMarkup([
+                [button('⏭ Пропустить', 'newskip')],
+                [button(CANCEL, 'newcancel')],
+            ]),
+        )
         return NEW_ALIAS
     _payload(context)['alias'] = alias
+    return await _ask_group(update, context)
 
-    groups = get_db(context).get_muscle_groups()
-    context.user_data['group_options'] = groups
-    buttons = [
-        InlineKeyboardButton(group, callback_data=f'grp:{index}')
-        for index, group in enumerate(groups)
-    ]
-    keyboard = grid(buttons, 2)
-    keyboard.append([InlineKeyboardButton('Без группы', callback_data='grp:-')])
-    keyboard.append([InlineKeyboardButton('Отмена', callback_data='newcancel')])
-    await show(
-        update, context,
-        '<b>Группа мышц.</b> Выбери кнопкой или напиши новую.',
-        InlineKeyboardMarkup(keyboard),
-    )
-    return NEW_GROUP
+
+async def new_alias_skip(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    await safe_answer(update.callback_query)
+    _payload(context)['alias'] = None
+    return await _ask_group(update, context)
 
 
 async def _ask_type(update, context) -> int:
     await show(
         update, context, '<b>Тип</b>',
         InlineKeyboardMarkup([
-            [
-                InlineKeyboardButton('Силовое', callback_data='type:strength'),
-                InlineKeyboardButton('Кардио', callback_data='type:cardio'),
-            ],
-            [InlineKeyboardButton('Отмена', callback_data='newcancel')],
+            [button('🏋️ Силовое', 'type:strength'), button('🏃 Кардио', 'type:cardio')],
+            [button(CANCEL, 'newcancel')],
         ]),
     )
     return NEW_TYPE
@@ -112,7 +176,7 @@ async def new_group_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
 
 async def new_group_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     text = update.message.text.strip()
-    _payload(context)['group'] = None if text in ('-', '') else text
+    _payload(context)['group'] = None if text in ('-', '') else canonical_group(text)
     return await _ask_type(update, context)
 
 
@@ -124,40 +188,60 @@ async def new_type(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     if exercise_type == CARDIO:
         return await _create(update, context)
     await show(
-        update, context, '<b>Тип веса</b>',
+        update, context, WEIGHT_TYPE_HELP,
         InlineKeyboardMarkup([
-            [
-                InlineKeyboardButton('Обычный', callback_data='wtype:normal'),
-                InlineKeyboardButton('Поддержка', callback_data='wtype:assisted'),
-            ],
-            [InlineKeyboardButton('Отмена', callback_data='newcancel')],
+            [button('Обычный', f'wtype:{NORMAL}')],
+            [button('Гравитрон (помощь)', f'wtype:{ASSISTED}')],
+            [button('Свой вес', f'wtype:{BODYWEIGHT}')],
+            [button(CANCEL, 'newcancel')],
         ]),
     )
     return NEW_WEIGHT_TYPE
 
 
+def step_markup(cancel_data: str = 'newcancel', prefix: str = 'step') -> InlineKeyboardMarkup:
+    """Quick choices for the weight step; the default one is highlighted."""
+    buttons = []
+    for value in STEP_CHOICES:
+        label = f'✅ {fmt_num(value)} — обычный' if value == DEFAULT_WEIGHT_STEP else fmt_num(value)
+        buttons.append(button(label, f'{prefix}:{fmt_num(value)}'))
+    return InlineKeyboardMarkup([buttons, [button(CANCEL, cancel_data)]])
+
+
 async def new_weight_type(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     query = update.callback_query
     await safe_answer(query)
-    _payload(context)['weight_type'] = query.data.split(':', 1)[1]
-    await show(update, context, f'Шаг веса, <code>ok</code> = {DEFAULT_WEIGHT_STEP}:', cancel_markup())
+    weight_type = query.data.split(':', 1)[1]
+    _payload(context)['weight_type'] = weight_type
+    if weight_type == BODYWEIGHT:
+        return await _create(update, context)
+    await show(update, context, STEP_HELP, step_markup())
     return NEW_STEP
+
+
+async def _finish_step(update, context, step: float) -> int:
+    _payload(context)['weight_step'] = step
+    return await _create(update, context)
+
+
+async def new_step_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    query = update.callback_query
+    await safe_answer(query)
+    return await _finish_step(update, context, float(query.data.split(':', 1)[1]))
 
 
 async def new_step(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     text = update.message.text.strip()
     if text.lower() in ACCEPT_DEFAULT or text == '-':
-        step = DEFAULT_WEIGHT_STEP
-    else:
-        step = parse_number(text)
-        if step is None:
-            await show(update, context, 'Нужно число.', cancel_markup())
-            return NEW_STEP
-        if step <= 0 or step > 50:
-            await show(update, context, 'Шаг веса — от 0 до 50.', cancel_markup())
-            return NEW_STEP
-    _payload(context)['weight_step'] = step
-    return await _create(update, context)
+        return await _finish_step(update, context, DEFAULT_WEIGHT_STEP)
+    step = parse_number(text)
+    if step is None:
+        await show(update, context, f'⚠️ Нужно число.\n\n{STEP_HELP}', step_markup())
+        return NEW_STEP
+    if step <= 0 or step > 50:
+        await show(update, context, f'⚠️ Шаг — число от 0 до 50.\n\n{STEP_HELP}', step_markup())
+        return NEW_STEP
+    return await _finish_step(update, context, step)
 
 
 async def _create(update, context) -> int:
@@ -176,9 +260,7 @@ async def _create(update, context) -> int:
         db.add_exercise(**kwargs)
     except Exception as exc:
         logger.exception('Failed to add exercise')
-        await show_main_menu(update, context, note=esc(humanize_error(exc)))
-        return MENU
+        context.user_data.pop('new_exercise', None)
+        return await _leave(update, context, note=esc(humanize_error(exc)))
     context.user_data.pop('new_exercise', None)
-    return await show_exercise_picker(
-        update, context, db, note=f"Тренажёр <b>{esc(payload['name'])}</b> добавлен."
-    )
+    return await _leave(update, context, note=f"Тренажёр <b>{esc(payload['name'])}</b> добавлен.")

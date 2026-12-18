@@ -5,10 +5,14 @@ from pathlib import Path
 sqlite3.register_adapter(date, lambda value: value.isoformat())
 sqlite3.register_adapter(datetime, lambda value: value.isoformat(sep=' '))
 
+from . import migrations
 from .models import Exercise, Session, SetRow
 from .suggestion import suggest_next
 from .tables.exercises import (
+    _UNSET,
+    BODYWEIGHT,
     CARDIO,
+    DEFAULT_WEIGHT_STEP,
     NORMAL,
     STRENGTH,
     ExercisesTable,
@@ -43,9 +47,43 @@ class Database:
         self._sessions_table.create()
         self._schedule_table.create()
         self._workouts_table.create()
+        self._cursor.execute("""
+            CREATE TABLE IF NOT EXISTS BodyWeights (
+                date TEXT PRIMARY KEY,
+                kg REAL NOT NULL CHECK(kg > 0)
+            );
+        """)
         # Additive migration: per-set timestamps (older rows keep NULL).
         if not self._workouts_table.has_column('created_at'):
             self._cursor.execute('ALTER TABLE Workouts ADD COLUMN created_at TEXT;')
+        self.commit()
+        self._migrate()
+
+    def _user_version(self) -> int:
+        return self._connection.execute('PRAGMA user_version;').fetchone()[0]
+
+    def _migrate(self) -> None:
+        rebuild = migrations.needs_exercises_rebuild(self._connection)
+        stored_version = self._user_version()
+        data = stored_version < migrations.DATA_VERSION
+        has_data = self._connection.execute('SELECT COUNT(*) FROM Exercises;').fetchone()[0] > 0
+        if (rebuild or data) and has_data and self.db_file != ':memory:':
+            # A safety copy before the first structural change of an existing database.
+            backup = Path(f'{self.db_file}.bak_premigration')
+            if not backup.exists():
+                self.backup_to(backup)
+
+        if rebuild:
+            migrations.rebuild_exercises(
+                self._connection, ExercisesTable.create_sql('Exercises_new', if_not_exists=False)
+            )
+        if not self._exercises_table.has_column('archived'):
+            self._connection.execute(
+                'ALTER TABLE Exercises ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;'
+            )
+        if data:
+            migrations.migrate_data(self._connection, stored_version)
+            self._connection.execute(f'PRAGMA user_version = {migrations.DATA_VERSION};')
         self.commit()
 
     def commit(self) -> None:
@@ -95,8 +133,77 @@ class Database:
     def get_exercise_id(self, exercise_name: str, may_be_alias: bool = True) -> int | None:
         return self._exercises_table.get_exercise_id(exercise_name, may_be_alias)
 
-    def get_all_exercises(self) -> list[Exercise]:
-        return self._exercises_table.get_all_data()
+    def get_all_exercises(self, include_archived: bool = False) -> list[Exercise]:
+        return self._exercises_table.get_all_data(include_archived=include_archived)
+
+    def get_archived_exercises(self) -> list[Exercise]:
+        return [item for item in self._exercises_table.get_all_data() if item.archived]
+
+    def set_archived(self, exercise_id: int, archived: bool) -> None:
+        self._exercises_table.set_archived(exercise_id, archived)
+        self.commit()
+
+    def update_exercise(
+        self,
+        exercise_id: int,
+        *,
+        name=_UNSET,
+        alias=_UNSET,
+        target_muscle_group=_UNSET,
+        weight_type=_UNSET,
+        weight_step=_UNSET,
+    ) -> None:
+        """Edit exercise attributes; only the passed ones change."""
+        current = self._exercises_table.get_exercise_by_id(exercise_id)
+        if current is None:
+            raise ValueError('Тренажёр не найден.')
+        if current.type == CARDIO and (weight_type is not _UNSET or weight_step is not _UNSET):
+            raise ValueError('У кардио нет веса.')
+        if weight_type is not _UNSET and weight_type != BODYWEIGHT and weight_step is _UNSET:
+            if current.weight_step is None:
+                weight_step = DEFAULT_WEIGHT_STEP
+        try:
+            self._exercises_table.update_fields(
+                exercise_id,
+                name=name,
+                alias=alias,
+                target_muscle_group=target_muscle_group,
+                weight_type=weight_type,
+                weight_step=weight_step,
+            )
+        except Exception:
+            self._connection.rollback()
+            raise
+        self.commit()
+
+    def exercise_usage(self, exercise_id: int) -> tuple[int, int]:
+        """How many sets and workouts an exercise has in the history."""
+        self._cursor.execute("""--sql
+            SELECT COUNT(W.id), COUNT(DISTINCT S.id)
+            FROM Schedule S
+            LEFT JOIN Workouts W ON W.schedule_id = S.id
+            WHERE S.exercise_id = ?;
+        """, (exercise_id,))
+        sets, workouts = self._cursor.fetchone()
+        return sets, workouts
+
+    def typical_order(self) -> dict[int, float]:
+        """Average position of each exercise within a workout (smaller = earlier)."""
+        self._cursor.execute(
+            'SELECT exercise_id, AVG(order_number) FROM Schedule GROUP BY exercise_id;'
+        )
+        return {exercise_id: float(avg) for exercise_id, avg in self._cursor.fetchall()}
+
+    def set_counts(self, session_id: int) -> dict[int, int]:
+        """Sets logged per exercise in one session: ``{exercise_id: count}``."""
+        self._cursor.execute("""--sql
+            SELECT S.exercise_id, COUNT(W.id)
+            FROM Schedule S
+            LEFT JOIN Workouts W ON W.schedule_id = S.id
+            WHERE S.session_id = ?
+            GROUP BY S.exercise_id;
+        """, (session_id,))
+        return {exercise_id: count for exercise_id, count in self._cursor.fetchall() if count}
 
     def get_muscle_groups(self) -> list[str]:
         return self._exercises_table.get_muscle_groups()
@@ -134,12 +241,13 @@ class Database:
         """
         Open today's session, continue an open one, or reopen a closed day.
         """
+        explicit = workout_date is not None
         workout_date = workout_date or date.today()
         open_session = self._sessions_table.get_open_session()
 
-        # Prefer continuing an already open session when asking for "today".
+        # Without an explicit date, keep working in a still-open (forgotten) earlier session.
         if (
-            workout_date == date.today()
+            not explicit
             and open_session is not None
             and open_session.date != str(workout_date)
         ):
@@ -190,12 +298,67 @@ class Database:
         self._cursor.execute('SELECT date FROM Sessions ORDER BY date;')
         return [datetime.strptime(row[0], '%Y-%m-%d').date() for row in self._cursor.fetchall()]
 
+    def workout_days(self) -> list[date]:
+        """Days with at least one logged set (an empty open session is not a visit)."""
+        self._cursor.execute("""
+            SELECT DISTINCT S.date FROM Sessions S
+            JOIN Schedule SC ON SC.session_id = S.id
+            JOIN Workouts W ON W.schedule_id = SC.id
+            ORDER BY S.date;
+        """)
+        return [date.fromisoformat(row[0]) for row in self._cursor.fetchall()]
+
+    # --- Body weight ---
+
+    def set_body_weight(self, day: date, kg: float) -> None:
+        if not kg > 0:
+            raise ValueError('Body weight must be positive')
+        self._cursor.execute(
+            'INSERT INTO BodyWeights (date, kg) VALUES (?, ?) '
+            'ON CONFLICT(date) DO UPDATE SET kg = excluded.kg;',
+            (day.isoformat(), float(kg)),
+        )
+        self.commit()
+
+    def delete_body_weight(self, day: date) -> None:
+        self._cursor.execute('DELETE FROM BodyWeights WHERE date = ?;', (day.isoformat(),))
+        self.commit()
+
+    def body_weights(self) -> list[tuple[date, float]]:
+        """Every measurement, oldest first."""
+        self._cursor.execute('SELECT date, kg FROM BodyWeights ORDER BY date;')
+        return [(date.fromisoformat(row[0]), row[1]) for row in self._cursor.fetchall()]
+
+    def last_body_weight(self) -> tuple[date, float] | None:
+        entries = self.body_weights()
+        return entries[-1] if entries else None
+
     def delete_session(self, session_id: int) -> None:
         for schedule_id, *_rest in self._schedule_table.get_by_session(session_id):
             self._workouts_table.delete_workouts_by_schedule(schedule_id)
         self._schedule_table.delete_schedule_by_session(session_id)
         self._sessions_table.delete_by_id(session_id)
         self.commit()
+
+    def move_session_date(self, session_id: int, new_date: date) -> None:
+        """Change the date of a workout; refuses when that day already has one."""
+        session = self._sessions_table.get_by_id(session_id)
+        if session is None:
+            raise ValueError('Тренировка не найдена.')
+        if session.date == str(new_date):
+            return
+        if self._sessions_table.get_by_date(new_date) is not None:
+            raise ValueError('На эту дату уже есть тренировка.')
+        self._sessions_table.set_date(session_id, new_date)
+        self.commit()
+
+    def get_last_session(self) -> Session | None:
+        """The workout with the latest date (open or closed)."""
+        self._cursor.execute(
+            'SELECT id, date, status FROM Sessions ORDER BY date DESC LIMIT 1;'
+        )
+        row = self._cursor.fetchone()
+        return Session._make(row) if row else None
 
     def delete_workout_by_date(self, workout_date: date) -> None:
         session = self._sessions_table.get_by_date(workout_date)
@@ -237,9 +400,14 @@ class Database:
         created_at: str = None,
     ) -> int:
         if session_id is None:
-            session_id = self.open_session(workout_date).id
-        elif self._sessions_table.get_by_id(session_id) is None:
-            raise ValueError(f'No session with id {session_id}')
+            session = self.open_session(workout_date)
+        else:
+            session = self._sessions_table.get_by_id(session_id)
+            if session is None:
+                raise ValueError(f'No session with id {session_id}')
+        session_id = session.id
+        if created_at is None and session.date == str(date.today()):
+            created_at = _now()  # sets of a backdated workout carry no clock time
 
         schedule, exercise = self._resolve_schedule(
             session_id, exercise_name, order_number=order_number
@@ -258,7 +426,7 @@ class Database:
             speed=speed,
             units=units,
             feeling=feeling,
-            created_at=created_at or _now(),
+            created_at=created_at,
         )
         set_id = self._workouts_table.add_set(set_record)
         self.commit()
@@ -351,13 +519,19 @@ class Database:
             return []
         return [row._asdict() for row in self._workouts_table.get_sets_by_schedule(schedule[0])]
 
-    def get_suggestion(self, exercise_name: str, session_id: int | None = None) -> dict | None:
+    def get_suggestion(
+        self,
+        exercise_name: str,
+        session_id: int | None = None,
+        stage_index: int | None = None,
+    ) -> dict | None:
         exercise = self._require_exercise(exercise_name)
         previous = self.get_previous_sets(exercise_name, before_session_id=session_id)
         return suggest_next(
             previous_sets=previous,
             weight_type=exercise.weight_type,
             weight_step=exercise.weight_step,
+            stage_index=stage_index,
         )
 
     def get_all_workouts(self) -> list[SetRow]:

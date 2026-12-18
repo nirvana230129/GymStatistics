@@ -53,19 +53,35 @@ class TestBotHelpers:
         ).lower()
         assert 'CHECK' not in humanize_error(sqlite3.IntegrityError('CHECK constraint failed'))
 
-    def test_weight_options_around_last(self):
-        assert weight_options(40) == [35.0, 37.5, 40.0, 42.5, 45.0]
-        assert weight_options(1)[0] == 0.0
+    def test_weight_options_are_steps_around_the_plan_without_the_plan(self):
+        assert weight_options(40) == [35.0, 37.5, 42.5, 45.0]
+        assert weight_options(40, 5) == [30.0, 35.0, 45.0, 50.0]
+        assert weight_options(2.5, 1.25) == [1.25, 3.75, 5.0]
+        assert weight_options(40, include_center=True)[2] == 40.0
         assert weight_options(None) == []
+        assert all(value > 0 for value in weight_options(1))
 
-    def test_rep_options_default_to_ten(self):
-        assert rep_options(None) == [6, 8, 10, 12, 14]
-        assert 10 in rep_options(10)
-        assert rep_options(8) == [4, 6, 8, 10, 12]
+    def test_rep_options(self):
+        assert rep_options(10) == [8, 9, 11, 12]
+        assert rep_options(None, include_center=True) == [8, 9, 10, 11, 12]
+        assert rep_options(1) == [2, 3]
 
-    def test_cardio_options(self):
-        assert 180 in time_options(None)
-        assert 8.0 in speed_options(None)
+    def test_cardio_options_are_30_seconds_and_a_minute_around(self):
+        assert time_options(180) == [120, 150, 210, 240]
+        assert time_options(60) == [30, 90, 120]
+        assert speed_options(7.0) == [6.0, 6.5, 7.5, 8.0]
+        assert 8.0 in speed_options(None, include_center=True)
+
+    def test_plan_can_beat_the_current_session(self):
+        current = {'time': 180, 'speed': 6.0}
+        plan = {'time': 240, 'speed': 9.0}
+        assert reference_metrics(current, plan, None)['speed'] == 6.0
+        assert reference_metrics(current, plan, None, plan_wins=True)['speed'] == 9.0
+
+    def test_cardio_feeling_scale_is_about_reserve(self):
+        legend = feeling_legend_html(cardio=True)
+        assert 'на пределе' in legend and 'минуты' in legend
+        assert 'халтурные' not in legend
 
     def test_reference_keeps_repetitions_when_weight_changes(self):
         draft = reference_metrics(
@@ -102,5 +118,5 @@ class TestBotHelpers:
         assert feeling_button_label(5) == '😎 5'
         assert format_feeling(3) == '😤3'
         legend = feeling_legend_html()
-        assert 'халтурные' in legend
-        assert 'могу ещё' in legend
+        assert 'на пределе' in legend
+        assert 'запас' in legend

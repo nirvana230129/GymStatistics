@@ -29,7 +29,13 @@ from handlers.common import (
     safe_answer,
 )
 from handlers.prompts import draft, open_feeling_prompt, open_measure_prompt, remember_exercise
-from handlers.ui import after_set_keyboard, build_exercise_picker, main_keyboard
+from handlers.ui import (
+    after_set_keyboard,
+    build_exercise_picker,
+    build_workout_picker,
+    button,
+    main_keyboard,
+)
 
 
 def run(coro):
@@ -121,39 +127,62 @@ def _start_exercise(db, name, *, session_obj=None):
 
 
 class TestExercisePicker:
-    def test_grouped_list_and_service_buttons(self, seeded_db):
+    def test_grouped_list_is_anatomical_with_real_name_and_nickname(self, seeded_db):
         text, markup, ordered_ids = build_exercise_picker(seeded_db.get_all_exercises())
 
-        assert '<b>Спина</b>' in text and '<b>Грудь</b>' in text
-        assert text.index('Грудь') < text.index('Спина')
-        assert '1. От сердца к солнцу' in text
-        assert '2. Дорожка' in text
-        assert '3. Подтягивания широкие' in text
-        assert '4. Широчайшие' in text
+        assert '<b>Спина</b>' in text and '<b>Грудь</b>' in text and '<b>Кардио</b>' in text
+        assert text.index('Грудь') < text.index('Спина') < text.index('Кардио')
+        assert '1. Chest Press (От сердца к солнцу)' in text
+        assert '2. Lat Pulldown (Широчайшие)' in text
+        assert '3. Wide Pull Up (Подтягивания широкие)' in text
+        assert '4. Treadmill (Дорожка)' in text
 
-        flat = _buttons(markup)
-        numbers = [button for button in flat if button.text.isdigit()]
-        service = [button.text for button in flat if not button.text.isdigit()]
+        numbers = _buttons(markup)
         assert all(button.callback_data.startswith('ex:') for button in numbers)
         assert ordered_ids == [int(button.callback_data.split(':', 1)[1]) for button in numbers]
-        assert any(label.startswith('➕') for label in service)
-        assert any(label.startswith('⏹') for label in service)
 
-    def test_progress_picker_has_no_service_buttons_and_own_prefix(self, seeded_db):
+    def test_footer_buttons_and_prefix(self, seeded_db):
         _text, markup, _ids = build_exercise_picker(
-            seeded_db.get_all_exercises(), prefix='pg', service=False
+            seeded_db.get_all_exercises(), prefix='pg', footer=[[button('🏠 В меню', 'pgmenu')]]
         )
-        assert all(button.callback_data.startswith('pg:') for button in _buttons(markup))
+        flat = _buttons(markup)
+        assert flat[-1].callback_data == 'pgmenu'
+        assert all(item.callback_data.startswith('pg') for item in flat)
+
+    def test_workout_picker_follows_the_usual_order_and_ticks_done_ones(self, seeded_db):
+        exercises = {item.name: item for item in seeded_db.get_all_exercises()}
+        typical = {exercises['Wide Pull Up'].id: 0.1, exercises['Lat Pulldown'].id: 4.0,
+                   exercises['Treadmill'].id: 7.0}
+        counts = {exercises['Wide Pull Up'].id: 3}
+
+        text, markup = build_workout_picker(
+            seeded_db.get_all_exercises(), typical, counts, header='<b>Тренировка</b>', note='Привет'
+        )
+
+        labels = [button.text for button in _buttons(markup)]
+        assert text.startswith('Привет')
+        assert labels[0] == '▶️ По плану: Lat Pulldown (Широчайшие)'  # first not done
+        assert labels[1] == '✅ Wide Pull Up (Подтягивания широкие) · 3'
+        assert labels[2:5] == ['Lat Pulldown (Широчайшие)', 'Treadmill (Дорожка)',
+                               'Chest Press (От сердца к солнцу)']  # unknown order goes last
+        assert labels[-2:] == ['➕ Новый тренажёр', '🏁 Закончить']
+
+    def test_workout_picker_without_a_next_item_when_everything_is_done(self, seeded_db):
+        counts = {item.id: 1 for item in seeded_db.get_all_exercises()}
+        _text, markup = build_workout_picker(seeded_db.get_all_exercises(), {}, counts, header='h')
+        assert not any(button.text.startswith('▶️') for button in _buttons(markup))
 
     def test_service_icons(self):
         main = [button.text for button in _buttons(main_keyboard(True))]
         after = [button.text for button in _buttons(after_set_keyboard())]
-        assert any(label.startswith('▶️') for label in main)
+        assert main[0].startswith('▶️') and any(label.startswith('📅') for label in main)
         assert any(label.startswith('📈') for label in main)
-        assert any(label.startswith('⏹') for label in main)
+        assert any(label.startswith('🛠') for label in main)
+        assert main[-1].startswith('🏁')
         assert any(label.startswith('📋') for label in after)
         assert any(label.startswith('⚙️') for label in after)
-        assert any(label.startswith('📈') for label in after)
+        assert any(label.startswith('🗑') for label in after)
+        assert after[-1].startswith('🏁')
 
 
 class TestSafeAnswer:
@@ -279,7 +308,8 @@ class TestRepsAndSame:
 
         assert state == SET_FEELING
         assert draft(context)['weight'] == 40.0 and draft(context)['reps'] == 10
-        assert 'Как прошло' in screen.text and 'могу ещё' in screen.text
+        assert 'Как прошло' in screen.text
+        assert 'могу ещё' not in screen.text  # the scale is hidden until asked for
         feel = [button for button in _buttons(screen.markup) if button.callback_data.startswith('feel:')]
         assert {button.callback_data for button in feel} == {f'feel:{n}' for n in range(1, 6)}
         assert any('😎' in button.text for button in feel)
@@ -291,7 +321,7 @@ class TestRepsAndSame:
 
         run(open_feeling_prompt(_callback_update('x'), context, exercise))
 
-        assert '180с @ 8.5 kph' in screen.text
+        assert '3:00 @ 8.5 км/ч' in screen.text
         assert '99' not in screen.text
 
 
@@ -434,21 +464,21 @@ class TestNewExercise:
         assert 'уже есть' in screen.text
 
     def test_wizard_creates_exercise_with_a_muscle_group(self, seeded_db, screen):
-        context = _make_context(seeded_db, {})
+        context = _make_context(seeded_db, {'session_id': seeded_db.open_session().id})
         run(new_exercise.begin_new_exercise(_callback_update('new_exercise'), context))
         assert run(new_exercise.new_name(_text_update('Leg Press'), context)) == NEW_ALIAS
         run(new_exercise.new_alias(_text_update('Жим ногами'), context))
         groups = [button.text for button in _buttons(screen.markup)]
-        assert 'Спина' in groups and 'Без группы' in groups
+        assert groups[:4] == ['Шея', 'Плечи', 'Грудь', 'Спина'] and 'Без группы' in groups
 
-        run(new_exercise.new_group_text(_text_update('Ноги'), context))
+        run(new_exercise.new_group_text(_text_update('Квадрицепс'), context))
         run(new_exercise.new_type(_callback_update('type:strength'), context))
         run(new_exercise.new_weight_type(_callback_update('wtype:normal'), context))
         state = run(new_exercise.new_step(_text_update('5'), context))
 
         created = seeded_db.get_exercise('Leg Press')
         assert state == CHOOSE_EXERCISE
-        assert (created.alias, created.target_muscle_group, created.weight_step) == ('Жим ногами', 'Ноги', 5.0)
+        assert (created.alias, created.target_muscle_group, created.weight_step) == ('Жим ногами', 'Квадрицепс', 5.0)
 
     def test_cancel_returns_to_the_menu(self, seeded_db, screen):
         context = _make_context(seeded_db, {'new_exercise': {'name': 'x'}})

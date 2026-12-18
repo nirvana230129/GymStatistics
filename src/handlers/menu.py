@@ -14,20 +14,31 @@ from backup import export_json, safe_snapshot
 from handlers.common import (
     MENU,
     backup_dir,
+    clear_transient,
     esc,
     get_db,
     safe_answer,
     show,
 )
-from handlers.new_exercise import begin_new_exercise
+from handlers import body
+from handlers.machines import show_machines
 from handlers.progress import show_progress_picker
 from handlers.prompts import show_exercise_picker, show_main_menu
 from handlers.ui import main_keyboard
+from handlers.workout_date import show_date_picker
 from stats import format_session_summary, summarize_session
 
 
 async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    clear_transient(context)
     await show_main_menu(update, context)
+    return MENU
+
+
+async def cmd_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Drop whatever is half-entered and go back to the menu."""
+    clear_transient(context)
+    await show_main_menu(update, context, note='Отменено.')
     return MENU
 
 
@@ -39,19 +50,24 @@ async def menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> i
 
     if data in ('start_session', 'resume'):
         session = db.get_open_session() if data == 'resume' else None
-        session = session or db.open_session()
+        session = session or db.open_session(date.today())
         context.user_data['session_id'] = session.id
         context.user_data['editing_set_id'] = None
-        verb = 'Продолжаем' if data == 'resume' else 'Тренировка'
-        return await show_exercise_picker(
-            update, context, db, note=f'{verb} <code>{esc(session.date)}</code>.'
-        )
+        if body.should_ask(db, context):
+            return await body.begin_body_weight(update, context, origin=body.START)
+        return await show_exercise_picker(update, context, db)
     if data == 'finish':
         return await finish_session(update, context)
-    if data == 'new_exercise':
-        return await begin_new_exercise(update, context)
+    if data == 'pick_date':
+        return await show_date_picker(update, context, mode='start')
+    if data == 'machines':
+        return await show_machines(update, context)
     if data == 'progress':
         return await show_progress_picker(update, context)
+    if data == 'overview':
+        return await body.send_overview(update, context)
+    if data == 'bodyweight':
+        return await body.begin_body_weight(update, context, origin=body.MENU_ORIGIN)
     return MENU
 
 
@@ -77,7 +93,7 @@ async def finish_session(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
             )
 
     context.user_data['session_id'] = None
-    context.user_data['editing_set_id'] = None
+    clear_transient(context)
     await show(update, context, text, main_keyboard(False))
     return MENU
 

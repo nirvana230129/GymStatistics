@@ -16,10 +16,14 @@ class Exercise(NamedTuple):
     weight_type: str | None
     machine_settings: str | None
     weight_step: float | None
+    archived: int = 0
 
     @property
     def label(self) -> str:
-        return self.alias or self.name
+        """Real name with the user's own nickname in brackets: ``Pec Deck (Бабочка)``."""
+        if self.alias and self.alias != self.name:
+            return f'{self.name} ({self.alias})'
+        return self.name
 
 
 class Session(NamedTuple):

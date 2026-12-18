@@ -68,3 +68,9 @@ class SessionsTable(Table):
             "UPDATE Sessions SET status = ? WHERE id = ?;",
             (status, session_id),
         )
+
+    def set_date(self, session_id: int, workout_date: date) -> None:
+        self._cursor.execute(
+            "UPDATE Sessions SET date = ? WHERE id = ?;",
+            (workout_date, session_id),
+        )

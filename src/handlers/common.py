@@ -37,11 +37,27 @@ SRC_DIR = Path(__file__).resolve().parent.parent
     NEW_WEIGHT_TYPE,
     NEW_STEP,
     PROGRESS,
-) = range(16)
+    DATE_PICK,
+    MACHINES,
+    MACHINE_INPUT,
+    BODY_WEIGHT,
+) = range(20)  # new states are only ever appended: the saved wizard state is stored by number
 
 
 def esc(value) -> str:
     return html.escape(str(value))
+
+
+def clear_transient(context) -> None:
+    """Forget any half-finished input (set draft, wizard, settings, date, machine edit)."""
+    data = context.user_data
+    for key in (
+        'new_exercise', 'setting_name', 'setting_index', 'settings_origin', 'machine_edit',
+        'date_mode', 'date_move_session', 'date_pending', 'return_to', 'new_origin', 'bw_origin',
+    ):
+        data.pop(key, None)
+    data['editing_set_id'] = None
+    data['draft'] = {}
 
 
 # --- configuration ---

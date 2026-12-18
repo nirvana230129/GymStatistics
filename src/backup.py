@@ -74,4 +74,7 @@ def export_json(db: Database) -> dict:
             for item in exercises
         ],
         'sessions': sessions,
+        'body_weights': [
+            {'date': day.isoformat(), 'kg': kg} for day, kg in db.body_weights()
+        ],
     }

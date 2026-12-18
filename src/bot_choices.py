@@ -3,9 +3,11 @@
 import math
 import sqlite3
 
-WEIGHT_OFFSETS = (-5, -2.5, 0, 2.5, 5)
-REP_OFFSETS = (-4, -2, 0, 2, 4)
+REP_OFFSETS = (-2, -1, 0, 1, 2)
+TIME_OFFSETS = (-60, -30, 0, 30, 60)
+SPEED_OFFSETS = (-1, -0.5, 0, 0.5, 1)
 DEFAULT_REPS = 10
+STEP_CHOICES = (1.25, 2.5, 5, 10)
 
 # Sanity bounds so a typo ("1000" instead of "100") does not reach the history.
 MAX_WEIGHT = 500
@@ -13,7 +15,7 @@ MAX_REPS = 200
 MAX_TIME = 4 * 3600
 MAX_SPEED = 40
 
-# How the set went relative to the planned reps / quality.
+# How hard the set was: the reserve of reps at the end (missed reps are read from the reps).
 FEELING_ICONS = {
     1: '😩',
     2: '😓',
@@ -22,12 +24,22 @@ FEELING_ICONS = {
     5: '😎',
 }
 FEELING_HINTS = {
-    1: 'сделал на несколько меньше, чем надо',
-    2: 'все повторы, но последние были халтурные',
-    3: 'все повторы, последние еле-еле',
-    4: 'все повторы, в конце небольшое напряжение',
-    5: 'все повторы, могу ещё',
+    1: 'на пределе: последний повтор еле вытянул',
+    2: 'тяжело: запас около одного повтора',
+    3: 'рабочий: запас 2–3 повтора',
+    4: 'комфортно: запас 3–4 повтора',
+    5: 'легко: мог взять заметно тяжелее',
 }
+# Cardio: how much reserve was left at the end of the stage.
+CARDIO_FEELING_HINTS = {
+    1: 'не дотянул или пришлось сбавить',
+    2: 'на пределе',
+    3: 'тяжело, хватило бы ещё минуты',
+    4: 'уверенно, мог ещё 3–5 минут или быстрее',
+    5: 'легко, мог долго или быстрее',
+}
+
+UNIT_LABELS = {'kg': 'кг', 'lbs': 'фунт', 'kph': 'км/ч', 'mph': 'миль/ч'}
 
 
 def feeling_button_label(value: int) -> str:
@@ -41,9 +53,14 @@ def format_feeling(value: int | None) -> str:
     return f'{icon}{value}'.strip() if icon else str(value)
 
 
-def feeling_legend_html() -> str:
-    lines = [f'{number} {FEELING_ICONS[number]} — {FEELING_HINTS[number]}' for number in range(1, 6)]
+def feeling_legend_html(cardio: bool = False) -> str:
+    hints = CARDIO_FEELING_HINTS if cardio else FEELING_HINTS
+    lines = [f'{number} {FEELING_ICONS[number]} — {hints[number]}' for number in range(1, 6)]
     return '\n'.join(lines)
+
+
+def unit_label(units: str | None) -> str:
+    return UNIT_LABELS.get(units or '', units or '')
 
 
 def fmt_num(value) -> str:
@@ -53,47 +70,43 @@ def fmt_num(value) -> str:
     return f'{number:g}'
 
 
-def weight_options(base: float | None) -> list[float]:
-    if base is None:
-        return []
-    values: list[float] = []
-    for offset in WEIGHT_OFFSETS:
-        value = round(float(base) + offset, 2)
-        if value < 0:
-            value = 0.0
+def _around(center, offsets, *, minimum, include_center: bool, digits: int = 2) -> list:
+    values: list = []
+    for offset in offsets:
+        if offset == 0 and not include_center:
+            continue
+        value = round(center + offset, digits)
+        if value < minimum:
+            continue
         if value not in values:
             values.append(value)
     return values
 
 
-def rep_options(base: int | None) -> list[int]:
+def weight_options(base: float | None, step: float | None = None, *, include_center: bool = False) -> list[float]:
+    """Weights one and two steps below/above ``base`` (the plan itself has its own button)."""
+    if base is None:
+        return []
+    step = step or 2.5
+    return _around(
+        float(base), (-2 * step, -step, 0, step, 2 * step), minimum=0.01, include_center=include_center
+    )
+
+
+def rep_options(base: int | None, *, include_center: bool = False) -> list[int]:
     center = DEFAULT_REPS if base is None else int(base)
-    values: list[int] = []
-    for offset in REP_OFFSETS:
-        value = center + offset
-        if value >= 1 and value not in values:
-            values.append(value)
-    return values
+    return _around(center, REP_OFFSETS, minimum=1, include_center=include_center, digits=0)
 
 
-def time_options(base: int | None) -> list[int]:
+def time_options(base: int | None, *, include_center: bool = False) -> list[int]:
+    """Cardio stage times around the plan: ±30 s and ±1 min."""
     center = 180 if base is None else int(base)
-    values: list[int] = []
-    for offset in (-120, -60, 0, 60, 120):
-        value = center + offset
-        if value >= 30 and value not in values:
-            values.append(value)
-    return values
+    return _around(center, TIME_OFFSETS, minimum=30, include_center=include_center, digits=0)
 
 
-def speed_options(base: float | None) -> list[float]:
+def speed_options(base: float | None, *, include_center: bool = False) -> list[float]:
     center = 8.0 if base is None else float(base)
-    values: list[float] = []
-    for offset in (-1, -0.5, 0, 0.5, 1):
-        value = round(center + offset, 2)
-        if value >= 0.5 and value not in values:
-            values.append(value)
-    return values
+    return _around(center, SPEED_OFFSETS, minimum=0.5, include_center=include_center)
 
 
 def setting_value_options(current=None) -> list[int]:
@@ -112,15 +125,21 @@ def reference_metrics(
     suggestion: dict | None,
     previous_last: dict | None,
     weight_override: float | None = None,
+    *,
+    plan_wins: bool = False,
 ) -> dict:
     """
     Build the next-set draft.
 
     The current session wins over the previous one. A weight override replaces
-    only the weight, so repetitions stay filled.
+    only the weight, so repetitions stay filled. ``plan_wins`` lets the suggestion
+    beat the current session (cardio: stage n of the previous workout).
     """
     base: dict = {}
-    for source in (previous_last, suggestion, current_last):
+    sources = (previous_last, current_last, suggestion) if plan_wins else (
+        previous_last, suggestion, current_last
+    )
+    for source in sources:
         if not source:
             continue
         for key in ('weight', 'repetitions', 'time', 'speed', 'units', 'feeling'):
@@ -161,8 +180,6 @@ def validate_reps(repetitions: float) -> str | None:
 
 
 def validate_time(seconds: float) -> str | None:
-    if seconds != int(seconds):
-        return 'Время — целое число секунд.'
     if seconds <= 0:
         return 'Время должно быть больше нуля.'
     if seconds > MAX_TIME:
