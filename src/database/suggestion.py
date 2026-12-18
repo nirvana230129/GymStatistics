@@ -57,20 +57,3 @@ def suggest_next(
         suggestion['weight'] = max(0.0, next_weight)
 
     return suggestion
-
-
-def adjust_weight(
-    weight: float,
-    weight_type: str,
-    weight_step: float,
-    heavier: bool,
-) -> float:
-    """
-    Manually bump weight one step heavier or lighter for the current session.
-    """
-    step = weight_step if weight_step is not None else 2.5
-    if weight_type == ASSISTED:
-        delta = -step if heavier else step
-    else:
-        delta = step if heavier else -step
-    return max(0.0, weight + delta)

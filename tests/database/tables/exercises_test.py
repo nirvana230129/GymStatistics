@@ -1,7 +1,7 @@
 import pytest
 import sqlite3
 
-from src.database.tables.exercises import (
+from database.tables.exercises import (
     ExercisesTable,
     STRENGTH,
     CARDIO,

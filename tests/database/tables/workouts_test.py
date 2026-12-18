@@ -1,7 +1,7 @@
 import pytest
 import sqlite3
 
-from src.database.tables.workouts import SetRecord, WorkoutsTable
+from database.tables.workouts import SetRecord, WorkoutsTable
 
 
 class TestSetRecord:

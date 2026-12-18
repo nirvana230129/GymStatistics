@@ -2,8 +2,12 @@
 """
 Rebuild gym DB and JSON backup from human history + the pre-bot 2025-02-25 session.
 
+WARNING: this REPLACES the live database with the history file. Sets logged
+through the bot after the last import are lost (a .db.bak_* copy is kept).
+Use it only to seed a fresh database; day-to-day backups are made by the bot.
+
 Usage:
-  .venv/bin/python scripts/rebuild_history.py
+  .venv/bin/python scripts/rebuild_history.py --force
 """
 
 from __future__ import annotations
@@ -25,7 +29,6 @@ from machine_settings import dump_settings
 HISTORY_PATH = ROOT / 'GymStatistics_history_final_dates.txt'
 DB_PATH = ROOT / 'src' / 'database' / 'gym_tracker.db'
 BACKUP_JSON = ROOT / 'data' / 'gym_backup.json'
-LEGACY_SQL_BACKUP = ROOT / 'database_backup.txt'
 
 DEFAULT_REPS = 10
 DEFAULT_1KM_TIMES = [180, 90, 120, 90, 300]  # mirrors early treadmill blocks
@@ -253,7 +256,6 @@ def _expand_weights(spec: str) -> list[float]:
 
 def _parse_cardio(body: str) -> tuple[list[dict], list[dict]]:
     settings: list[dict] = []
-    feeling_part = None
     settings_match = re.search(r'\(([^)]*)\)\s*$', body)
     if settings_match and 'мин @' not in settings_match.group(1):
         # trailing feeling may sit before settings; handle below
@@ -543,17 +545,12 @@ def load_backup_into_db(db: Database, backup: dict) -> None:
         db.close_session(opened[0])
 
 
-def write_legacy_pointer() -> None:
-    LEGACY_SQL_BACKUP.write_text(
-        '# Deprecated SQL dump.\n'
-        '# Canonical backup: data/gym_backup.json\n'
-        '# Human history source: GymStatistics_history_final_dates.txt\n'
-        '# Rebuild: .venv/bin/python scripts/rebuild_history.py\n',
-        encoding='utf-8',
-    )
-
-
 def main() -> None:
+    if '--force' not in sys.argv[1:]:
+        sys.exit(
+            'Refusing to overwrite the live database. '
+            'Re-run with --force if that is really what you want.'
+        )
     history = parse_history(HISTORY_PATH)
     backup = build_backup(history)
     BACKUP_JSON.parent.mkdir(parents=True, exist_ok=True)
@@ -561,7 +558,6 @@ def main() -> None:
         json.dumps(backup, ensure_ascii=False, indent=2) + '\n',
         encoding='utf-8',
     )
-    write_legacy_pointer()
 
     if DB_PATH.exists():
         stamp = datetime.now().strftime('%Y%m%d_%H%M%S')

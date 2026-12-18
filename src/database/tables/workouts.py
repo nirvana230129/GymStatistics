@@ -1,5 +1,10 @@
 import sqlite3
 from .table import Table
+from ..models import SetRow
+
+SET_COLUMNS = (
+    'id, schedule_id, feeling, position, weight, repetitions, time, speed, units, created_at'
+)
 
 # Feeling scale: 1 — тяжело, 3 — в самый раз, 5 — легко
 FEELING_MIN = 1
@@ -21,6 +26,7 @@ class SetRecord:
         speed: float = None,
         units: str = None,
         feeling: int = None,
+        created_at: str = None,
     ) -> None:
         if weight is not None and repetitions is not None:
             is_strength = True
@@ -58,6 +64,7 @@ class SetRecord:
         self.speed = speed
         self.units = units
         self.feeling = feeling
+        self.created_at = created_at
 
     def __str__(self) -> str:
         return (
@@ -94,6 +101,7 @@ class WorkoutsTable(Table):
                 time INTEGER CHECK(time > 0),
                 speed REAL CHECK(speed > 0),
                 units TEXT CHECK(units IN ('kg', 'lbs', 'kph', 'mph') OR units IS NULL),
+                created_at TEXT,
                 CHECK(
                     (weight IS NOT NULL AND repetitions IS NOT NULL)
                     OR
@@ -107,8 +115,8 @@ class WorkoutsTable(Table):
     def add_set(self, set_record: SetRecord) -> int:
         self._cursor.execute("""--sql
             INSERT INTO Workouts
-            (schedule_id, feeling, position, weight, repetitions, time, speed, units)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+            (schedule_id, feeling, position, weight, repetitions, time, speed, units, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
         """, (
             set_record.schedule_id,
             set_record.feeling,
@@ -118,27 +126,33 @@ class WorkoutsTable(Table):
             set_record.time,
             set_record.speed,
             set_record.units,
+            set_record.created_at,
         ))
         return self._cursor.lastrowid
 
-    def get_sets_by_schedule(self, schedule_id: int) -> list[tuple]:
-        self._cursor.execute("""--sql
-            SELECT id, schedule_id, feeling, position, weight, repetitions, time, speed, units
+    def get_sets_by_schedule(self, schedule_id: int) -> list[SetRow]:
+        self._cursor.execute(f"""--sql
+            SELECT {SET_COLUMNS}
             FROM Workouts
             WHERE schedule_id = ?
             ORDER BY position;
         """, (schedule_id,))
-        return self._cursor.fetchall()
+        return [SetRow._make(row) for row in self._cursor.fetchall()]
 
-    def get_last_set(self, schedule_id: int) -> tuple | None:
-        self._cursor.execute("""--sql
-            SELECT id, schedule_id, feeling, position, weight, repetitions, time, speed, units
+    def get_all_data(self) -> list[SetRow]:
+        self._cursor.execute(f"SELECT {SET_COLUMNS} FROM Workouts ORDER BY id;")
+        return [SetRow._make(row) for row in self._cursor.fetchall()]
+
+    def get_last_set(self, schedule_id: int) -> SetRow | None:
+        self._cursor.execute(f"""--sql
+            SELECT {SET_COLUMNS}
             FROM Workouts
             WHERE schedule_id = ?
             ORDER BY position DESC
             LIMIT 1;
         """, (schedule_id,))
-        return self._cursor.fetchone()
+        row = self._cursor.fetchone()
+        return SetRow._make(row) if row else None
 
     def count_sets(self, schedule_id: int) -> int:
         self._cursor.execute(
@@ -154,13 +168,14 @@ class WorkoutsTable(Table):
         )
         return self._cursor.fetchone()[0]
 
-    def get_set(self, set_id: int) -> tuple | None:
-        self._cursor.execute("""--sql
-            SELECT id, schedule_id, feeling, position, weight, repetitions, time, speed, units
+    def get_set(self, set_id: int) -> SetRow | None:
+        self._cursor.execute(f"""--sql
+            SELECT {SET_COLUMNS}
             FROM Workouts
             WHERE id = ?;
         """, (set_id,))
-        return self._cursor.fetchone()
+        row = self._cursor.fetchone()
+        return SetRow._make(row) if row else None
 
     def update_set(
         self,
@@ -186,7 +201,3 @@ class WorkoutsTable(Table):
             "DELETE FROM Workouts WHERE schedule_id = ?;",
             (schedule_id,),
         )
-
-    def has_column(self, column_name: str) -> bool:
-        self._cursor.execute(f"PRAGMA table_info({self.table_name});")
-        return any(row[1] == column_name for row in self._cursor.fetchall())

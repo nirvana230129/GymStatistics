@@ -1,5 +1,5 @@
-from src.database.suggestion import suggest_next, adjust_weight
-from src.database.tables.exercises import ASSISTED, NORMAL
+from database.suggestion import suggest_next
+from database.tables.exercises import ASSISTED, NORMAL
 
 
 class TestSuggestion:
@@ -45,10 +45,3 @@ class TestSuggestion:
         assert result['time'] == 60
         assert result['speed'] == 8.5
         assert result['weight'] is None
-
-    def test_adjust_weight(self):
-        assert adjust_weight(40, NORMAL, 2.5, heavier=True) == 42.5
-        assert adjust_weight(40, NORMAL, 2.5, heavier=False) == 37.5
-        assert adjust_weight(20, ASSISTED, 2.5, heavier=True) == 17.5
-        assert adjust_weight(20, ASSISTED, 2.5, heavier=False) == 22.5
-        assert adjust_weight(1, NORMAL, 2.5, heavier=False) == 0.0

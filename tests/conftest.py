@@ -1,15 +1,8 @@
-import os
-import sys
+from datetime import date
 
 import pytest
 
-ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
-SRC_DIR = os.path.join(ROOT_DIR, 'src')
-for path in (ROOT_DIR, SRC_DIR):
-    if path not in sys.path:
-        sys.path.insert(0, path)
-
-from src.database.database import Database
+from database.database import Database
 
 
 @pytest.fixture
@@ -17,3 +10,13 @@ def db():
     database = Database(':memory:')
     yield database
     database.close()
+
+
+def log_sets(db: Database, workout_date: date, exercise: str, sets: list[tuple], *, close: bool = True):
+    """Add ``(weight, reps, feeling)`` sets to a day (kept open unless ``close``)."""
+    session = db.open_session(workout_date)
+    for weight, reps, feeling in sets:
+        db.add_set(exercise, weight=weight, repetitions=reps, feeling=feeling, session_id=session.id)
+    if close:
+        db.close_session(session.id)
+    return session

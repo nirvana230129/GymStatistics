@@ -56,3 +56,10 @@ class Table(ABC):
         """
         self._cursor.execute(f'SELECT * FROM {self.table_name};')
         return self._cursor.fetchall()
+
+    def has_column(self, column_name: str) -> bool:
+        """
+        Check whether the table has a column with the given name.
+        """
+        self._cursor.execute(f'PRAGMA table_info({self.table_name});')
+        return any(row[1] == column_name for row in self._cursor.fetchall())

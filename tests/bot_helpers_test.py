@@ -1,10 +1,11 @@
 import sqlite3
 
-from src.bot_choices import (
+from bot_choices import (
     feeling_button_label,
-    feeling_legend_plain,
+    feeling_legend_html,
     format_feeling,
     humanize_error,
+    parse_number,
     reference_metrics,
     rep_options,
     speed_options,
@@ -13,7 +14,7 @@ from src.bot_choices import (
     validate_strength,
     weight_options,
 )
-from src.machine_settings import dump_settings, format_settings, parse_settings
+from machine_settings import dump_settings, format_settings, parse_settings
 
 
 class TestBotHelpers:
@@ -21,6 +22,17 @@ class TestBotHelpers:
         assert validate_strength(40, 10) is None
         assert validate_strength(-1, 10) == 'Вес не может быть отрицательным.'
         assert validate_strength(40, -8) == 'Повторения должны быть больше нуля.'
+
+    def test_validate_strength_bounds(self):
+        assert validate_strength(1000, 10) is not None
+        assert validate_strength(40, 1000) is not None
+        assert validate_strength(40, 8.5) == 'Повторения — целое число.'
+
+    def test_parse_number_rejects_garbage_nan_and_inf(self):
+        assert parse_number('42,5') == 42.5
+        assert parse_number(' 40 ') == 40
+        for bad in ('abc', 'nan', 'inf', '-inf', ''):
+            assert parse_number(bad) is None
 
     def test_validate_cardio(self):
         assert validate_cardio(60, 8.5) is None
@@ -89,6 +101,6 @@ class TestBotHelpers:
     def test_feeling_labels(self):
         assert feeling_button_label(5) == '😎 5'
         assert format_feeling(3) == '😤3'
-        legend = feeling_legend_plain()
+        legend = feeling_legend_html()
         assert 'халтурные' in legend
         assert 'могу ещё' in legend

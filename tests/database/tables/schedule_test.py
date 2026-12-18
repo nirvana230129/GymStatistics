@@ -1,9 +1,9 @@
 import pytest
 import sqlite3
 
-from src.database.tables.schedule import ScheduleTable
-from src.database.tables.exercises import ExercisesTable
-from src.database.tables.sessions import SessionsTable
+from database.tables.schedule import ScheduleTable
+from database.tables.exercises import ExercisesTable
+from database.tables.sessions import SessionsTable
 
 
 @pytest.fixture

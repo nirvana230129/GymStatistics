@@ -1,6 +1,7 @@
 import sqlite3
 from datetime import date
 from .table import Table
+from ..models import Session
 
 OPEN = 'open'
 CLOSED = 'closed'
@@ -32,26 +33,33 @@ class SessionsTable(Table):
         )
         return self._cursor.lastrowid
 
-    def get_by_date(self, workout_date: date) -> tuple | None:
+    def get_by_date(self, workout_date: date) -> Session | None:
         self._cursor.execute(
             "SELECT id, date, status FROM Sessions WHERE date = ?;",
             (workout_date,),
         )
-        return self._cursor.fetchone()
+        row = self._cursor.fetchone()
+        return Session._make(row) if row else None
 
-    def get_by_id(self, session_id: int) -> tuple | None:
+    def get_by_id(self, session_id: int) -> Session | None:
         self._cursor.execute(
             "SELECT id, date, status FROM Sessions WHERE id = ?;",
             (session_id,),
         )
-        return self._cursor.fetchone()
+        row = self._cursor.fetchone()
+        return Session._make(row) if row else None
 
-    def get_open_session(self) -> tuple | None:
+    def get_open_session(self) -> Session | None:
         self._cursor.execute(
             "SELECT id, date, status FROM Sessions WHERE status = ? ORDER BY date DESC LIMIT 1;",
             (OPEN,),
         )
-        return self._cursor.fetchone()
+        row = self._cursor.fetchone()
+        return Session._make(row) if row else None
+
+    def get_all_data(self) -> list[Session]:
+        self._cursor.execute("SELECT id, date, status FROM Sessions ORDER BY id;")
+        return [Session._make(row) for row in self._cursor.fetchall()]
 
     def set_status(self, session_id: int, status: str) -> None:
         if status not in (OPEN, CLOSED):
@@ -60,7 +68,3 @@ class SessionsTable(Table):
             "UPDATE Sessions SET status = ? WHERE id = ?;",
             (status, session_id),
         )
-
-    def has_column(self, column_name: str) -> bool:
-        self._cursor.execute(f"PRAGMA table_info({self.table_name});")
-        return any(row[1] == column_name for row in self._cursor.fetchall())

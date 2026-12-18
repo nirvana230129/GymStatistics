@@ -1,4 +1,0 @@
-# Deprecated SQL dump.
-# Canonical backup: data/gym_backup.json
-# Human history source: GymStatistics_history_final_dates.txt
-# Rebuild: .venv/bin/python scripts/rebuild_history.py

@@ -1,11 +1,16 @@
 import sqlite3
 from .table import Table
+from ..models import Exercise
 
 STRENGTH = 'strength'
 CARDIO = 'cardio'
 NORMAL = 'normal'
 ASSISTED = 'assisted'
 DEFAULT_WEIGHT_STEP = 2.5
+COLUMNS = (
+    'id, name, alias, target_muscle_group, type, weight_type, '
+    'machine_settings, weight_step'
+)
 
 
 class ExercisesTable(Table):
@@ -105,11 +110,8 @@ class ExercisesTable(Table):
         data = self._cursor.fetchone()
         return data[0] if data else None
 
-    def get_exercise(self, exercise_name: str, may_be_alias: bool = False) -> tuple | None:
-        columns = (
-            'id, name, alias, target_muscle_group, type, weight_type, '
-            'machine_settings, weight_step'
-        )
+    def get_exercise(self, exercise_name: str, may_be_alias: bool = False) -> Exercise | None:
+        columns = COLUMNS
         if may_be_alias:
             self._cursor.execute(
                 f"SELECT {columns} FROM Exercises WHERE name = ? OR alias = ?;",
@@ -120,16 +122,28 @@ class ExercisesTable(Table):
                 f"SELECT {columns} FROM Exercises WHERE name = ?;",
                 (exercise_name,),
             )
-        return self._cursor.fetchone()
+        row = self._cursor.fetchone()
+        return Exercise._make(row) if row else None
 
-    def get_exercise_by_id(self, exercise_id: int) -> tuple | None:
+    def get_exercise_by_id(self, exercise_id: int) -> Exercise | None:
         self._cursor.execute(
-            """SELECT id, name, alias, target_muscle_group, type, weight_type,
-                      machine_settings, weight_step
-               FROM Exercises WHERE id = ?;""",
+            f"SELECT {COLUMNS} FROM Exercises WHERE id = ?;",
             (exercise_id,),
         )
-        return self._cursor.fetchone()
+        row = self._cursor.fetchone()
+        return Exercise._make(row) if row else None
+
+    def get_all_data(self) -> list[Exercise]:
+        self._cursor.execute(f"SELECT {COLUMNS} FROM Exercises ORDER BY id;")
+        return [Exercise._make(row) for row in self._cursor.fetchall()]
+
+    def get_muscle_groups(self) -> list[str]:
+        self._cursor.execute("""--sql
+            SELECT DISTINCT target_muscle_group FROM Exercises
+            WHERE target_muscle_group IS NOT NULL
+            ORDER BY target_muscle_group COLLATE NOCASE;
+        """)
+        return [row[0] for row in self._cursor.fetchall()]
 
     def update_machine_settings(self, exercise_id: int, machine_settings: str | None) -> None:
         if machine_settings == '':
@@ -146,7 +160,3 @@ class ExercisesTable(Table):
             "UPDATE Exercises SET weight_step = ? WHERE id = ?;",
             (weight_step, exercise_id),
         )
-
-    def has_column(self, column_name: str) -> bool:
-        self._cursor.execute(f"PRAGMA table_info({self.table_name});")
-        return any(row[1] == column_name for row in self._cursor.fetchall())

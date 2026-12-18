@@ -72,7 +72,3 @@ class ScheduleTable(Table):
             "DELETE FROM Schedule WHERE exercise_id = ?;",
             (exercise_id,),
         )
-
-    def has_column(self, column_name: str) -> bool:
-        self._cursor.execute(f"PRAGMA table_info({self.table_name});")
-        return any(row[1] == column_name for row in self._cursor.fetchall())

@@ -1,18 +1,16 @@
-from datetime import date
+from datetime import date, datetime
 
 import pytest
 import sqlite3
 
-from src.database.database import Database
-from src.database.tables.exercises import STRENGTH, NORMAL, ASSISTED, DEFAULT_WEIGHT_STEP
-from src.database.tables.sessions import OPEN, CLOSED
+from conftest import log_sets
+from database.database import Database
+from database.models import Exercise, SetRow
+from database.tables.exercises import ASSISTED, DEFAULT_WEIGHT_STEP, NORMAL, STRENGTH
+from database.tables.sessions import CLOSED, OPEN
 
 
-class TestDatabase:
-    def test_create(self, db):
-        db.create()
-        assert db.get_all_exercises() == []
-
+class TestExercises:
     def test_add_exercise(self, db):
         db.add_exercise(
             exercise_name='A',
@@ -31,254 +29,200 @@ class TestDatabase:
             db.add_exercise(exercise_name='D', alias='a')
 
         row = db.get_exercise('A')
-        assert row[7] == DEFAULT_WEIGHT_STEP
+        assert isinstance(row, Exercise)
+        assert row.weight_step == DEFAULT_WEIGHT_STEP
+        assert row.label == 'a'
+        assert db.get_exercise('C').label == 'C'
+        assert row[7] == DEFAULT_WEIGHT_STEP  # tuple indexing still works
 
-    def test_add_set_without_known_count(self, db):
-        db.add_exercise('A')
-        session = db.open_session(date(2025, 3, 27))
-        db.add_set('A', weight=40, repetitions=10, feeling=4, session_id=session[0])
-        db.add_set('A', weight=42.5, repetitions=8, feeling=3, session_id=session[0])
-        db.add_set('A', weight=45, repetitions=8, feeling=3, session_id=session[0])
-
-        sets = db.get_sets_for_exercise('A', session_id=session[0])
-        assert len(sets) == 3
-        assert [row[4] for row in sets] == [40.0, 42.5, 45.0]
-        assert [row[2] for row in sets] == [4, 3, 3]
-        assert [row[3] for row in sets] == [0, 1, 2]
-
-    def test_add_workout_expands_to_sets(self, db):
-        db.add_exercise('A')
-        db.add_workout(
-            workout_date=date(2025, 3, 27),
-            exercise_name='A',
-            order_number=0,
-            sets=3,
-            weight=[40, 42.5, 45],
-            repetitions=[10, 8, 8],
-            feeling=[4, 3, 3],
-        )
-        workouts = db.get_all_workouts()
-        assert len(workouts) == 3
-        assert [row[4] for row in workouts] == [40.0, 42.5, 45.0]
-        assert [row[2] for row in workouts] == [4, 3, 3]
-
-    def test_update_and_delete_last_set(self, db):
-        db.add_exercise('A')
-        session = db.open_session(date(2025, 3, 27))
-        db.add_set('A', weight=40, repetitions=10, feeling=4, session_id=session[0])
-        db.add_set('A', weight=42.5, repetitions=8, feeling=3, session_id=session[0])
-
-        db.update_last_set('A', session_id=session[0], weight=45, feeling=2)
-        last = db.get_sets_for_exercise('A', session_id=session[0])[-1]
-        assert last[4] == 45.0
-        assert last[2] == 2
-
-        db.delete_last_set('A', session_id=session[0])
-        sets = db.get_sets_for_exercise('A', session_id=session[0])
-        assert len(sets) == 1
-        assert sets[0][4] == 40.0
-
-    def test_session_open_close_reopen(self, db):
-        session = db.open_session(date(2025, 3, 27))
-        assert session[2] == OPEN
-        closed = db.close_session(session[0])
-        assert closed[2] == CLOSED
-        reopened = db.reopen_session(date(2025, 3, 27))
-        assert reopened[2] == OPEN
-        assert reopened[0] == session[0]
-
-    def test_find_workout(self, db):
-        db.add_exercise('A')
-        db.add_exercise('B')
-        db.add_workout(
-            workout_date=date(2025, 3, 27),
-            exercise_name='A',
-            order_number=0,
-            weight=45,
-            repetitions=10,
-            feeling=3,
-        )
-        db.close_session()
-
-        found = db.find_workout(date(2025, 3, 27), 'A')
-        assert len(found) == 1
-        assert found[0][7] == 45.0
-        assert db.find_workout(date(2000, 1, 1), 'B') == []
-        assert db.find_workout(date(2025, 3, 27), 'B') == []
-        with pytest.raises(ValueError):
-            db.find_workout(date(2025, 3, 27), 'C')
-
-    def test_suggestion_normal_and_assisted(self, db):
-        db.add_exercise('Press', weight_type=NORMAL, weight_step=2.5)
-        db.add_exercise('Pull', weight_type=ASSISTED, weight_step=2.5)
-
-        db.add_workout(
-            workout_date=date(2025, 3, 1),
-            exercise_name='Press',
-            order_number=0,
-            weight=[40, 40],
-            repetitions=[10, 10],
-            feeling=[5, 4],
-        )
-        db.close_session()
-        suggestion = db.get_suggestion('Press')
-        assert suggestion['weight'] == 42.5
-        assert suggestion['repetitions'] == 10
-
-        db.add_workout(
-            workout_date=date(2025, 3, 2),
-            exercise_name='Pull',
-            order_number=0,
-            weight=[20, 20],
-            repetitions=[8, 8],
-            feeling=[5, 5],
-        )
-        db.close_session()
-        assisted = db.get_suggestion('Pull')
-        assert assisted['weight'] == 17.5
-
-        db.add_workout(
-            workout_date=date(2025, 3, 3),
-            exercise_name='Press',
-            order_number=0,
-            weight=[42.5],
-            repetitions=[8],
-            feeling=[1],
-        )
-        db.close_session()
-        hard = db.get_suggestion('Press')
-        assert hard['weight'] == 40.0
-
-    def test_delete_exercise_cascades(self, db):
-        db.add_exercise('A')
-        db.add_exercise('B')
-        db.add_workout(
-            workout_date=date(2025, 3, 27),
-            exercise_name='A',
-            order_number=0,
-            weight=45,
-            repetitions=10,
-            feeling=3,
-        )
-        db.add_workout(
-            workout_date=date(2025, 3, 27),
-            exercise_name='B',
-            order_number=1,
-            weight=45,
-            repetitions=10,
-            feeling=3,
-        )
-        db.delete_exercise('A')
-        assert [row[1] for row in db.get_all_exercises()] == ['B']
-        assert len(db.get_all_workouts()) == 1
-
-    def test_delete_workout_and_by_date(self, db):
-        db.add_exercise('A')
-        db.add_exercise('B')
-        db.add_workout(
-            workout_date=date(2025, 3, 27),
-            exercise_name='A',
-            order_number=0,
-            weight=45,
-            repetitions=10,
-            feeling=3,
-        )
-        db.add_workout(
-            workout_date=date(2025, 3, 27),
-            exercise_name='B',
-            order_number=1,
-            weight=45,
-            repetitions=10,
-            feeling=3,
-        )
-        db.add_workout(
-            workout_date=date(2025, 6, 27),
-            exercise_name='A',
-            order_number=0,
-            weight=45,
-            repetitions=10,
-            feeling=3,
-        )
-
-        db.delete_workout(date(2025, 3, 27), 'A')
-        assert len(db.get_workouts_by_date(date(2025, 3, 27))) == 1
-
-        db.delete_workout_by_date(date(2025, 3, 27))
-        assert db.get_workouts_by_date(date(2025, 3, 27)) == []
-        assert len(db.get_workouts_by_date(date(2025, 6, 27))) == 1
+    def test_muscle_groups_are_distinct_and_sorted(self, db):
+        db.add_exercise('A', target_muscle_group='Спина')
+        db.add_exercise('B', target_muscle_group='Грудь')
+        db.add_exercise('C', target_muscle_group='Спина')
+        db.add_exercise('D')
+        assert db.get_muscle_groups() == ['Грудь', 'Спина']
 
     def test_update_machine_settings_and_weight_step(self, db):
         db.add_exercise('A')
         db.update_machine_settings('A', 'seat: 7')
         db.update_weight_step('A', 5.0)
         row = db.get_exercise('A')
-        assert row[6] == 'seat: 7'
-        assert row[7] == 5.0
+        assert row.machine_settings == 'seat: 7'
+        assert row.weight_step == 5.0
+
+    def test_delete_exercise_cascades(self, db):
+        db.add_exercise('A')
+        db.add_exercise('B')
+        log_sets(db, date(2025, 3, 27), 'A', [(45, 10, 3)], close=False)
+        log_sets(db, date(2025, 3, 27), 'B', [(45, 10, 3)])
+        db.delete_exercise('A')
+        assert [row.name for row in db.get_all_exercises()] == ['B']
+        assert len(db.get_all_workouts()) == 1
 
 
-class TestMigration:
-    def test_expands_summary_rows(self, tmp_path):
-        db_path = tmp_path / 'legacy.db'
-        connection = sqlite3.connect(db_path)
-        cursor = connection.cursor()
-        cursor.execute("""
-            CREATE TABLE Exercises (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                name TEXT UNIQUE NOT NULL,
-                alias TEXT UNIQUE,
-                target_muscle_group TEXT,
-                type TEXT NOT NULL CHECK(type IN ('strength', 'cardio')),
-                weight_type TEXT CHECK(weight_type IN ('normal', 'assisted') OR weight_type IS NULL),
-                machine_settings TEXT
-            );
-        """)
-        cursor.execute("""
-            CREATE TABLE Schedule (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                date DATE NOT NULL,
-                exercise_id INTEGER NOT NULL,
-                order_number INTEGER NOT NULL
-            );
-        """)
-        cursor.execute("""
-            CREATE TABLE Workouts (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                schedule_id INTEGER NOT NULL,
-                feeling INTEGER,
-                local_order INTEGER,
-                sets INTEGER,
-                weight REAL,
-                repetitions INTEGER,
-                time INTEGER,
-                speed REAL,
-                units TEXT
-            );
-        """)
-        cursor.execute(
-            "INSERT INTO Exercises (id, name, alias, target_muscle_group, type, weight_type, machine_settings) "
-            "VALUES (1, 'A', NULL, NULL, 'strength', 'normal', NULL);"
-        )
-        cursor.execute(
-            "INSERT INTO Schedule (id, date, exercise_id, order_number) VALUES (1, '2025-02-25', 1, 0);"
-        )
-        cursor.execute(
-            "INSERT INTO Workouts "
-            "(id, schedule_id, feeling, local_order, sets, weight, repetitions, time, speed, units) "
-            "VALUES (1, 1, 4, -1, 3, 40.0, 10, NULL, NULL, 'kg');"
-        )
-        connection.commit()
-        connection.close()
+class TestSets:
+    def test_add_set_without_known_count(self, db):
+        db.add_exercise('A')
+        session = db.open_session(date(2025, 3, 27))
+        db.add_set('A', weight=40, repetitions=10, feeling=4, session_id=session.id)
+        db.add_set('A', weight=42.5, repetitions=8, feeling=3, session_id=session.id)
+        db.add_set('A', weight=45, repetitions=8, feeling=3, session_id=session.id)
 
-        db = Database(str(db_path))
-        workouts = db.get_all_workouts()
-        assert len(workouts) == 3
-        assert [row[3] for row in workouts] == [0, 1, 2]
-        assert all(row[4] == 40.0 for row in workouts)
-        assert all(row[2] == 4 for row in workouts)
-        sessions = db.get_all_sessions()
-        assert len(sessions) == 1
-        assert sessions[0][1] == '2025-02-25'
-        assert sessions[0][2] == CLOSED
-        exercise = db.get_exercise('A')
-        assert exercise[7] == DEFAULT_WEIGHT_STEP
-        db.close()
+        sets = db.get_sets_for_exercise('A', session_id=session.id)
+        assert all(isinstance(row, SetRow) for row in sets)
+        assert [row.weight for row in sets] == [40.0, 42.5, 45.0]
+        assert [row.feeling for row in sets] == [4, 3, 3]
+        assert [row.position for row in sets] == [0, 1, 2]
+
+    def test_sets_get_a_timestamp(self, db):
+        db.add_exercise('A')
+        session = db.open_session(date(2025, 3, 27))
+        db.add_set('A', weight=40, repetitions=10, session_id=session.id)
+        db.add_set('A', weight=40, repetitions=10, session_id=session.id, created_at='2025-03-27 10:00:00')
+
+        first, second = db.get_sets_for_exercise('A', session_id=session.id)
+        assert datetime.fromisoformat(first.created_at).date() == datetime.now().date()
+        assert second.created_at == '2025-03-27 10:00:00'
+        assert db.last_set_time(session.id) >= datetime.fromisoformat(second.created_at)
+
+    def test_last_set_time_is_none_without_sets(self, db):
+        session = db.open_session(date(2025, 3, 27))
+        assert db.last_set_time(session.id) is None
+
+    def test_update_and_delete_set_by_id(self, db):
+        db.add_exercise('A')
+        session = db.open_session(date(2025, 3, 27))
+        db.add_set('A', weight=40, repetitions=10, feeling=4, session_id=session.id)
+        last_id = db.add_set('A', weight=42.5, repetitions=8, feeling=3, session_id=session.id)
+
+        db.update_set_by_id(last_id, weight=45, repetitions=8, feeling=2)
+        last = db.get_set(last_id)
+        assert (last.weight, last.feeling, last.units) == (45.0, 2, 'kg')
+
+        db.delete_set_by_id(last_id)
+        assert [row.weight for row in db.get_sets_for_exercise('A', session_id=session.id)] == [40.0]
+        with pytest.raises(ValueError):
+            db.delete_set_by_id(last_id)
+
+    def test_deleting_the_last_set_removes_the_exercise_from_the_day(self, db):
+        db.add_exercise('A')
+        session = db.open_session(date(2025, 3, 27))
+        set_id = db.add_set('A', weight=40, repetitions=10, session_id=session.id)
+        db.delete_set_by_id(set_id)
+        assert db.session_log(date(2025, 3, 27)) == []
+
+    def test_add_set_to_unknown_session_fails(self, db):
+        db.add_exercise('A')
+        with pytest.raises(ValueError):
+            db.add_set('A', weight=40, repetitions=10, session_id=999)
+
+
+class TestSessions:
+    def test_open_close_and_reopen_by_adding_for_the_day(self, db):
+        session = db.open_session(date(2025, 3, 27))
+        assert session.status == OPEN
+        assert db.close_session(session.id).status == CLOSED
+        reopened = db.open_session(date(2025, 3, 27))
+        assert reopened.status == OPEN
+        assert reopened.id == session.id
+
+    def test_only_one_session_is_open(self, db):
+        first = db.open_session(date(2025, 3, 1))
+        second = db.open_session(date(2025, 3, 2))
+        assert db.get_session_by_id(first.id).status == CLOSED
+        assert db.get_open_session().id == second.id
+
+    def test_delete_session_removes_everything_of_the_day(self, db):
+        db.add_exercise('A')
+        db.add_exercise('B')
+        log_sets(db, date(2025, 3, 27), 'A', [(45, 10, 3)], close=False)
+        log_sets(db, date(2025, 3, 27), 'B', [(45, 10, 3)])
+        log_sets(db, date(2025, 6, 27), 'A', [(45, 10, 3)])
+
+        db.delete_workout_by_date(date(2025, 3, 27))
+        assert db.session_log(date(2025, 3, 27)) == []
+        assert len(db.session_log(date(2025, 6, 27))) == 1
+        assert db.get_all_dates() == [date(2025, 6, 27)]
+
+    def test_delete_workout_of_one_exercise(self, db):
+        db.add_exercise('A')
+        db.add_exercise('B')
+        log_sets(db, date(2025, 3, 27), 'A', [(45, 10, 3)], close=False)
+        log_sets(db, date(2025, 3, 27), 'B', [(45, 10, 3)])
+        db.delete_workout(date(2025, 3, 27), 'A')
+        assert [entry['name'] for entry in db.session_log(date(2025, 3, 27))] == ['B']
+        with pytest.raises(ValueError):
+            db.delete_workout(date(2025, 3, 27), 'A')
+
+
+class TestReports:
+    def test_session_log_carries_types_for_summaries(self, db):
+        db.add_exercise('Pull', weight_type=ASSISTED)
+        log_sets(db, date(2025, 3, 27), 'Pull', [(14, 8, 4)])
+        entry = db.session_log(date(2025, 3, 27))[0]
+        assert entry['type'] == STRENGTH
+        assert entry['weight_type'] == ASSISTED
+        assert entry['sets'][0]['created_at']
+
+    def test_exercise_history_groups_by_day(self, db):
+        db.add_exercise('A')
+        exercise_id = db.get_exercise('A').id
+        log_sets(db, date(2025, 3, 1), 'A', [(40, 10, 3), (42.5, 8, 2)])
+        log_sets(db, date(2025, 3, 8), 'A', [(42.5, 10, 4)])
+        history = db.exercise_history(exercise_id)
+        assert [day for day, _ in history] == ['2025-03-01', '2025-03-08']
+        assert [row.weight for row in history[0][1]] == [40.0, 42.5]
+
+    def test_suggestion_normal_and_assisted(self, db):
+        db.add_exercise('Press', weight_type=NORMAL, weight_step=2.5)
+        db.add_exercise('Pull', weight_type=ASSISTED, weight_step=2.5)
+
+        log_sets(db, date(2025, 3, 1), 'Press', [(40, 10, 5), (40, 10, 4)])
+        assert db.get_suggestion('Press')['weight'] == 42.5
+        assert db.get_suggestion('Press')['repetitions'] == 10
+
+        log_sets(db, date(2025, 3, 2), 'Pull', [(20, 8, 5), (20, 8, 5)])
+        assert db.get_suggestion('Pull')['weight'] == 17.5
+
+        log_sets(db, date(2025, 3, 3), 'Press', [(42.5, 8, 1)])
+        assert db.get_suggestion('Press')['weight'] == 40.0
+
+    def test_suggestion_ignores_the_open_session_and_future_days(self, db):
+        db.add_exercise('Press')
+        log_sets(db, date(2025, 3, 1), 'Press', [(40, 10, 5)])
+        today = log_sets(db, date(2025, 3, 8), 'Press', [(42.5, 10, 3)], close=False)
+        assert db.get_suggestion('Press', session_id=today.id)['weight'] == 42.5
+
+
+class TestBackup:
+    def test_backup_to_makes_a_readable_copy(self, db, tmp_path):
+        db.add_exercise('A')
+        log_sets(db, date(2025, 3, 27), 'A', [(45, 10, 3)])
+        target = tmp_path / 'copy.db'
+        db.backup_to(target)
+
+        copy = Database(str(target))
+        try:
+            assert [row.name for row in copy.get_all_exercises()] == ['A']
+            assert len(copy.get_all_workouts()) == 1
+        finally:
+            copy.close()
+
+    def test_old_database_without_timestamps_is_upgraded(self, tmp_path):
+        path = tmp_path / 'old.db'
+        first = Database(str(path))
+        first.add_exercise('A')
+        log_sets(first, date(2025, 3, 27), 'A', [(45, 10, 3)])
+        first._cursor.execute('ALTER TABLE Workouts DROP COLUMN created_at;')
+        first.commit()
+        first.close()
+
+        upgraded = Database(str(path))
+        try:
+            row = upgraded.get_all_workouts()[0]
+            assert row.weight == 45.0
+            assert row.created_at is None
+            upgraded.add_set('A', weight=46, repetitions=10, session_id=upgraded.open_session(date(2025, 4, 1)).id)
+            assert upgraded.get_all_workouts()[-1].created_at is not None
+        finally:
+            upgraded.close()

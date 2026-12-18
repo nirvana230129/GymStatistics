@@ -1,16 +1,20 @@
 # GymStatistics
 
-Трекер тренировок в зале: подходы, прогрессия весов, консольное меню и Telegram-бот.
+Трекер тренировок в зале в виде Telegram-бота: подходы, оценка «как прошло», подсказка веса,
+графики прогресса, история и бэкапы.
 
 После подхода бот спрашивает **как прошло** (1–5):
 
-1. сделал на несколько меньше, чем надо  
-2. все повторы, но последние были халтурные  
-3. все повторы, последние еле-еле  
-4. все повторы, в конце небольшое напряжение  
+1. сделал на несколько меньше, чем надо
+2. все повторы, но последние были халтурные
+3. все повторы, последние еле-еле
+4. все повторы, в конце небольшое напряжение
 5. все повторы, могу ещё
 
-## Installation
+По этой оценке бот предлагает вес на следующую тренировку (все подходы 4–5 — прибавить шаг,
+есть 1–2 — убавить; для тренажёров с поддержкой наоборот).
+
+## Установка
 
 ```bash
 python -m venv .venv
@@ -18,77 +22,126 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-## Running tests
+## Запуск бота
 
 ```bash
-python -m pytest tests -v
-```
-
-## Console app
-
-```bash
-python src/main.py
-```
-
-Меню умеет заводить тренажёры, дописывать старые дни пакетом подходов и строить график (по умолчанию — вес последнего подхода).
-
-## Telegram bot
-
-1. Скопируй `env.example` в окружение и заполни значения:
-
-```bash
-export TELEGRAM_BOT_TOKEN=...
-export TELEGRAM_ALLOWED_USER_ID=...   # свой Telegram user id
-export GYM_DB_PATH=src/database/gym_tracker.db
-```
-
-2. Запуск:
-
-```bash
+cp env.example .env   # один раз; впиши в .env токен и свой Telegram user id
 python src/bot.py
 ```
 
-Сценарий: начать/продолжить тренировку → выбрать тренажёр → записать вес/повторы и оценку «как прошло» по подходам → закончить. Незакрытая тренировка хранится в базе. В боте раздел «Записи» показывает последние 8 дат; в базе хранится вся история сессий.
+Бот сам читает `.env` из корня проекта (файл не попадает в git). Переменные, заданные через `export`,
+имеют приоритет над файлом. `TELEGRAM_ALLOWED_USER_ID` — свой id, можно несколько через запятую.
 
-## Project structure
+Все переменные окружения — в `env.example`. Кроме токена и id есть необязательные:
+
+| Переменная | По умолчанию | Для чего |
+|---|---|---|
+| `GYM_DB_PATH` | `src/database/gym_tracker.db` | файл базы |
+| `GYM_BACKUP_DIR` | `backups/` | куда складывать снимки базы |
+| `GYM_STATE_PATH` | рядом с базой, `bot_state.pickle` | состояние диалога (см. ниже) |
+
+Чужие пользователи отсекаются одним фильтром до любой логики; пустой `TELEGRAM_ALLOWED_USER_ID` не пускает никого.
+
+### Что умеет
+
+- **Тренировка**: выбрать тренажёр → вес → повторы → оценка. Кнопки «Такой же», «Ещё подход», «Исправить», «Удалить последний».
+  Между подходами показывается время отдыха (⏱). Числа можно вводить текстом.
+- **Завершение**: сводка по тренировке — упражнения, подходы, объём, средняя оценка, длительность.
+  Пустая тренировка не сохраняется.
+- **📈 Прогресс**: график по тренажёру (вес или скорость + средняя оценка), рекорд, последние 5 тренировок,
+  отметка «застрял на одном весе».
+- **📋 Записи**: все тренировки постранично, правка и удаление подходов, упражнений и целых дней (с подтверждением).
+- **➕ Новый тренажёр**: название, псевдоним, группа мышц, тип, шаг веса.
+- **⚙️ Настройки тренажёра**: список именованных чисел (седло, ручка…).
+- `/export` — вся история одним JSON-файлом в чат.
+
+### Надёжность
+
+- Состояние диалога хранится в `bot_state.pickle`, поэтому после перезапуска бота кнопки в старых сообщениях продолжают работать.
+- Снимок базы (`backups/gym_*.db`, хранятся последние 14) делается при старте бота и после каждой закрытой тренировки.
+- Лог не содержит токен: запросы `httpx` приглушены до WARNING.
+
+### Запуск в фоне (macOS, launchd)
+
+Сохрани как `~/Library/LaunchAgents/com.gymstatistics.bot.plist`, подставь свои пути и значения,
+затем `launchctl load ~/Library/LaunchAgents/com.gymstatistics.bot.plist`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.gymstatistics.bot</string>
+  <key>ProgramArguments</key><array>
+    <string>/ПУТЬ/GymStatistics/.venv/bin/python</string>
+    <string>/ПУТЬ/GymStatistics/src/bot.py</string>
+  </array>
+  <key>EnvironmentVariables</key><dict>
+    <key>TELEGRAM_BOT_TOKEN</key><string>...</string>
+    <key>TELEGRAM_ALLOWED_USER_ID</key><string>...</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardErrorPath</key><string>/tmp/gymstatistics.log</string>
+</dict></plist>
+```
+
+На Linux то же делается через systemd-юнит с `Restart=always`.
+
+## Тесты
+
+```bash
+python -m pytest
+```
+
+Включают сквозные тесты на настоящем `Application` python-telegram-bot с подменённой сетью
+(`tests/app_e2e_test.py`): целая тренировка, отсечение чужих, перезапуск с восстановлением диалога.
+
+## Структура
 
 ```
 GymStatistics/
 ├── src/
-│   ├── bot.py
-│   ├── database/
-│   │   ├── database.py
-│   │   ├── suggestion.py
-│   │   └── tables/
-│   │       ├── exercises.py
-│   │       ├── schedule.py
-│   │       ├── sessions.py
-│   │       ├── table.py
-│   │       └── workouts.py
-│   ├── input.py
-│   ├── main.py
-│   └── menu.py
+│   ├── bot.py                 # сборка приложения: хендлеры, персистентность, авторизация
+│   ├── handlers/
+│   │   ├── common.py          # состояния, конфиг, show(), фильтр авторизации, обработчик ошибок
+│   │   ├── ui.py              # тексты и клавиатуры
+│   │   ├── prompts.py         # экраны мастера (вес → повторы → оценка), черновик подхода
+│   │   ├── session.py         # запись подходов
+│   │   ├── menu.py            # меню, завершение тренировки, /export
+│   │   ├── history.py         # записи и правки
+│   │   ├── progress.py        # график и статистика по тренажёру
+│   │   ├── new_exercise.py    # мастер нового тренажёра
+│   │   └── settings.py        # настройки тренажёра
+│   ├── bot_choices.py         # чистые хелперы: кнопки значений, валидация, тексты ошибок
+│   ├── stats.py               # чистая статистика: рекорды, плато, сводка тренировки
+│   ├── charts.py              # PNG-график (matplotlib, без GUI)
+│   ├── backup.py              # снимки базы и JSON-экспорт
+│   ├── machine_settings.py
+│   └── database/
+│       ├── database.py        # доступ к данным
+│       ├── models.py          # Exercise / Session / SetRow (NamedTuple)
+│       ├── suggestion.py      # подсказка веса по оценкам
+│       └── tables/            # SQL по таблицам
+├── scripts/rebuild_history.py # разовый импорт старой истории (см. ниже)
 ├── tests/
-├── env.example
-├── requirements.txt
-└── README.md
+├── data/gym_backup.json       # история, из которой собрана стартовая база
+└── GymStatistics_history_final_dates.txt
 ```
 
-## History backup
+## Модель данных
 
-Канонический бэкап — `data/gym_backup.json` (упражнения + сессии с подходами).  
-Человекочитаемый исходник — `GymStatistics_history_final_dates.txt`.  
-Пересобрать БД из бэкапа:
-
-```bash
-.venv/bin/python scripts/rebuild_history.py
-```
-
-Старый `database_backup.txt` больше не SQL-дамп, а указатель на JSON.
-
-## Model
-
-- `Exercises` — тренажёр (тип strength/cardio, normal/assisted, настройки, шаг веса)
-- `Sessions` — тренировочный день (`open` / `closed`)
+- `Exercises` — тренажёр (тип strength/cardio, normal/assisted, настройки, шаг веса, группа мышц)
+- `Sessions` — тренировочный день (`open` / `closed`), одна на дату
 - `Schedule` — порядок упражнений в сессии
-- `Workouts` — одна строка = один подход или интервал кардио
+- `Workouts` — одна строка = один подход или интервал кардио; `created_at` — время записи
+  (у подходов, залогированных до появления этого поля, оно пустое)
+
+Миграции старых схем удалены: база должна быть актуальной. Единственная автоматическая
+правка — добавление колонки `created_at` при первом запуске.
+
+## История и бэкапы
+
+- Живая база — единственный источник правды. Бэкап: снимки в `backups/` и `/export`.
+- `data/gym_backup.json` и `GymStatistics_history_final_dates.txt` — исходная история 2025 года.
+  `scripts/rebuild_history.py --force` **заменяет** живую базу этой историей (старая сохраняется как
+  `*.db.bak_*`), поэтому запускать его нужно только для заведения чистой базы.

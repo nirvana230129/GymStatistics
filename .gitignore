@@ -1,9 +1,13 @@
 .*
-scheme
+!.gitignore
+scheme/
 *.db
+*.db.bak_*
 *.sqlite
-__* 
-.venv/
+*.pickle
+backups/
 __pycache__/
 *.pyc
+.venv/
 .pytest_cache/
+.DS_Store

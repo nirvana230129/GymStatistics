@@ -1,10 +1,17 @@
 """Pure helpers for bot prompts, quick choices and error texts."""
 
+import math
 import sqlite3
 
 WEIGHT_OFFSETS = (-5, -2.5, 0, 2.5, 5)
 REP_OFFSETS = (-4, -2, 0, 2, 4)
 DEFAULT_REPS = 10
+
+# Sanity bounds so a typo ("1000" instead of "100") does not reach the history.
+MAX_WEIGHT = 500
+MAX_REPS = 200
+MAX_TIME = 4 * 3600
+MAX_SPEED = 40
 
 # How the set went relative to the planned reps / quality.
 FEELING_ICONS = {
@@ -37,13 +44,6 @@ def format_feeling(value: int | None) -> str:
 def feeling_legend_html() -> str:
     lines = [f'{number} {FEELING_ICONS[number]} — {FEELING_HINTS[number]}' for number in range(1, 6)]
     return '\n'.join(lines)
-
-
-def feeling_legend_plain() -> str:
-    return '\n'.join(
-        f'{number} {FEELING_ICONS[number]} — {FEELING_HINTS[number]}'
-        for number in range(1, 6)
-    )
 
 
 def fmt_num(value) -> str:
@@ -133,20 +133,57 @@ def reference_metrics(
     return base
 
 
-def validate_strength(weight: float, repetitions: int) -> str | None:
+def parse_number(text: str) -> float | None:
+    """Parse "42,5" / "42.5"; reject garbage, NaN and infinity."""
+    try:
+        value = float(str(text).strip().replace(',', '.'))
+    except ValueError:
+        return None
+    return value if math.isfinite(value) else None
+
+
+def validate_weight(weight: float) -> str | None:
     if weight < 0:
         return 'Вес не может быть отрицательным.'
+    if weight > MAX_WEIGHT:
+        return f'Вес не больше {MAX_WEIGHT} кг.'
+    return None
+
+
+def validate_reps(repetitions: float) -> str | None:
+    if repetitions != int(repetitions):
+        return 'Повторения — целое число.'
     if repetitions <= 0:
         return 'Повторения должны быть больше нуля.'
+    if repetitions > MAX_REPS:
+        return f'Повторений не больше {MAX_REPS}.'
     return None
+
+
+def validate_time(seconds: float) -> str | None:
+    if seconds != int(seconds):
+        return 'Время — целое число секунд.'
+    if seconds <= 0:
+        return 'Время должно быть больше нуля.'
+    if seconds > MAX_TIME:
+        return 'Время не больше 4 часов.'
+    return None
+
+
+def validate_speed(speed: float) -> str | None:
+    if speed <= 0:
+        return 'Скорость должна быть больше нуля.'
+    if speed > MAX_SPEED:
+        return f'Скорость не больше {MAX_SPEED}.'
+    return None
+
+
+def validate_strength(weight: float, repetitions: int) -> str | None:
+    return validate_weight(weight) or validate_reps(repetitions)
 
 
 def validate_cardio(time_val: int, speed: float) -> str | None:
-    if time_val <= 0:
-        return 'Время должно быть больше нуля.'
-    if speed <= 0:
-        return 'Скорость должна быть больше нуля.'
-    return None
+    return validate_time(time_val) or validate_speed(speed)
 
 
 def humanize_error(exc: Exception) -> str:
