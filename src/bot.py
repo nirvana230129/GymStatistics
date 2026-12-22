@@ -242,6 +242,8 @@ def main() -> None:
     # Read secrets from <project root>/.env; real environment variables win over the file.
     load_dotenv(Path(__file__).resolve().parent.parent / '.env')
     apply_timezone(os.environ.get('GYM_TIMEZONE'))
+    # Python 3.14 no longer creates an event loop implicitly, and python-telegram-bot still asks for one.
+    asyncio.set_event_loop(asyncio.new_event_loop())
     build_application().run_polling(allowed_updates=Update.ALL_TYPES)
 
 
