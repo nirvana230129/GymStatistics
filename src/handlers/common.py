@@ -41,7 +41,10 @@ SRC_DIR = Path(__file__).resolve().parent.parent
     MACHINES,
     MACHINE_INPUT,
     BODY_WEIGHT,
-) = range(20)  # new states are only ever appended: the saved wizard state is stored by number
+    TEMPLATE_PICK,
+    TEMPLATES,
+    TEMPLATE_INPUT,
+) = range(23)  # new states are only ever appended: the saved wizard state is stored by number
 
 
 def esc(value) -> str:
@@ -54,6 +57,7 @@ def clear_transient(context) -> None:
     for key in (
         'new_exercise', 'setting_name', 'setting_index', 'settings_origin', 'machine_edit',
         'date_mode', 'date_move_session', 'date_pending', 'return_to', 'new_origin', 'bw_origin',
+        'tpl_input', 'tpl_edit',
     ):
         data.pop(key, None)
     data['editing_set_id'] = None

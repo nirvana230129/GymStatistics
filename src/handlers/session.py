@@ -82,6 +82,9 @@ async def choose_exercise(update: Update, context: ContextTypes.DEFAULT_TYPE) ->
         return await begin_new_exercise(update, context, origin='workout')
     if data == 'next_exercise':
         return await show_exercise_picker(update, context, db)
+    if data in ('tplmore', 'tplless'):
+        context.user_data['tpl_all'] = data == 'tplmore'
+        return await show_exercise_picker(update, context, db)
 
     if data.startswith('ex:'):
         exercise = db.get_exercise_by_id(int(data.split(':', 1)[1]))

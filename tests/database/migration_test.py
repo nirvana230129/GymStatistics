@@ -165,6 +165,6 @@ def test_a_safety_copy_is_written_and_reopening_is_a_no_op(old_db_path):
 
 
 def test_fresh_database_gets_the_current_schema(db):
-    assert db._connection.execute('PRAGMA user_version;').fetchone()[0] == 2
+    assert db._connection.execute('PRAGMA user_version;').fetchone()[0] == 3
     db.add_exercise('Dips', weight_type='bodyweight')
     assert db.get_exercise('Dips').archived == 0

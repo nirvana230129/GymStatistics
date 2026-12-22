@@ -6,7 +6,7 @@ import sqlite3
 
 from catalog import CARDIO_GROUP, LEGACY_GROUPS
 
-DATA_VERSION = 2
+DATA_VERSION = 3
 
 # Real exercise names confirmed by the user (old name -> fixes). A fix is skipped when the
 # old name is gone or the new name is already taken, so reruns and fresh databases are no-ops.
@@ -77,6 +77,31 @@ def migrate_data(connection: sqlite3.Connection, from_version: int = 0) -> None:
         _migrate_v1(connection)
     if from_version < 2:
         _migrate_v2(connection)
+    if from_version < 3:
+        _migrate_v3(connection)
+
+
+def _migrate_v3(connection: sqlite3.Connection) -> None:
+    """A starter template from the machines of the last workouts, in the usual order."""
+    if connection.execute('SELECT COUNT(*) FROM Templates;').fetchone()[0]:
+        return
+    rows = connection.execute("""
+        SELECT E.id FROM Exercises E
+        WHERE E.archived = 0 AND E.id IN (
+            SELECT exercise_id FROM Schedule WHERE session_id IN
+                (SELECT id FROM Sessions ORDER BY date DESC LIMIT 5)
+        )
+        ORDER BY (SELECT AVG(order_number) FROM Schedule WHERE exercise_id = E.id), E.id;
+    """).fetchall()
+    if not rows:
+        return
+    connection.execute("INSERT INTO Templates (name, position) VALUES ('Полная тренировка', 1);")
+    template_id = connection.execute('SELECT last_insert_rowid();').fetchone()[0]
+    for position, (exercise_id,) in enumerate(rows, 1):
+        connection.execute(
+            'INSERT INTO TemplateItems (template_id, exercise_id, position) VALUES (?, ?, ?);',
+            (template_id, exercise_id, position),
+        )
 
 
 def _migrate_v2(connection: sqlite3.Connection) -> None:

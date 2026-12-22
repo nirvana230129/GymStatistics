@@ -37,7 +37,7 @@ FIELD_PROMPTS = {
 async def show_machines(update: Update, context: ContextTypes.DEFAULT_TYPE, note: str | None = None) -> int:
     db = get_db(context)
     archived = len(db.get_archived_exercises())
-    footer = [[button(NEW_MACHINE, 'mxnew')]]
+    footer = [[button(NEW_MACHINE, 'mxnew'), button('📋 Шаблоны', 'mxtpl')]]
     if archived:
         footer.append([button(f'🗄 Архив ({archived})', 'mxarch')])
     footer.append([button(HOME, 'mxmenu')])
@@ -157,6 +157,10 @@ async def machines_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         return await show_machines(update, context)
     if data == 'mxarch':
         return await show_archive(update, context)
+    if data == 'mxtpl':
+        from handlers.templates import show_templates
+
+        return await show_templates(update, context)
     if data == 'mxnew':
         return await begin_new_exercise(update, context, origin='machines')
 

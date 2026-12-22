@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from database.database import Database
@@ -74,7 +75,55 @@ def export_json(db: Database) -> dict:
             for item in exercises
         ],
         'sessions': sessions,
+        'templates': [
+            {'name': item.name, 'exercises': [ex.name for ex in db.template_exercises(item.id)]}
+            for item in db.templates()
+        ],
         'body_weights': [
             {'date': day.isoformat(), 'kg': kg} for day, kg in db.body_weights()
         ],
     }
+
+
+# --- a copy of the database in the owner's Telegram chat ---
+
+DEFAULT_BACKUP_HOUR = 4
+
+
+def seconds_until(hour: int, now: datetime | None = None) -> float:
+    """Seconds until the next ``hour``:00 local time (tomorrow's when it has just passed)."""
+    now = now or datetime.now()
+    target = now.replace(hour=hour, minute=0, second=0, microsecond=0)
+    if target <= now:
+        target += timedelta(days=1)
+    return (target - now).total_seconds()
+
+
+async def send_backup(bot, db: Database, directory: str | Path, chat_ids) -> int:
+    """Snapshot the database and send the file to every chat. Returns how many chats got it."""
+    path = snapshot(db, directory)
+    sent = 0
+    for chat_id in chat_ids:
+        try:
+            with open(path, 'rb') as handle:
+                await bot.send_document(
+                    chat_id=chat_id,
+                    document=handle,
+                    filename=f'gym_{date.today():%Y%m%d}.db',
+                    caption=f'Копия базы на {date.today():%d.%m.%Y}',
+                    disable_notification=True,
+                )
+            sent += 1
+        except Exception:
+            logger.exception('Could not send the database copy to %s', chat_id)
+    return sent
+
+
+async def daily_backup_loop(application, db: Database, directory, chat_ids, hour: int = DEFAULT_BACKUP_HOUR) -> None:
+    """Send the copy every night; a failed run is logged and the loop carries on."""
+    while True:
+        await asyncio.sleep(seconds_until(hour))
+        try:
+            await send_backup(application.bot, db, directory, chat_ids)
+        except Exception:
+            logger.exception('Nightly database copy failed')

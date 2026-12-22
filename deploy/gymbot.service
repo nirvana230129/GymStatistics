@@ -1,0 +1,33 @@
+[Unit]
+Description=GymStatistics Telegram bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=gym
+Group=gym
+WorkingDirectory=/opt/gymstatistics/app
+ExecStart=/opt/gymstatistics/app/.venv/bin/python src/bot.py
+Restart=always
+RestartSec=5
+
+# Settings of this process only: the server's own timezone and services stay as they are.
+Environment=PYTHONUNBUFFERED=1
+Environment=GYM_TIMEZONE=Europe/Moscow
+Environment=GYM_DB_PATH=/opt/gymstatistics/data/gym_tracker.db
+Environment=GYM_BACKUP_DIR=/opt/gymstatistics/data/backups
+Environment=GYM_STATE_PATH=/opt/gymstatistics/data/bot_state.pickle
+Environment=GYM_TELEGRAM_BACKUP=1
+Environment=GYM_BACKUP_HOUR=4
+Environment=MPLCONFIGDIR=/opt/gymstatistics/data/mpl
+
+# A runaway bot is stopped by itself instead of starving the VPN on the same machine.
+MemoryMax=400M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/gymstatistics
+
+[Install]
+WantedBy=multi-user.target

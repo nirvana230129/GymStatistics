@@ -32,6 +32,12 @@ class Session(NamedTuple):
     status: str
 
 
+class Template(NamedTuple):
+    id: int
+    name: str
+    position: int
+
+
 class SetRow(NamedTuple):
     id: int
     schedule_id: int

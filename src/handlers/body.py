@@ -14,7 +14,8 @@ from bot_choices import fmt_num, parse_number
 from charts import render_overview
 from dates import relative_label, short_label
 from handlers.common import BODY_WEIGHT, HTML, MENU, esc, get_db, safe_answer, show
-from handlers.prompts import show_exercise_picker, show_main_menu
+from handlers.prompts import show_main_menu
+from handlers.templates import begin_workout
 from handlers.ui import BACK, button
 from stats import attendance_summary, format_attendance, format_body_weight
 
@@ -73,7 +74,7 @@ async def begin_body_weight(
 async def _continue(update: Update, context: ContextTypes.DEFAULT_TYPE, note: str | None = None) -> int:
     origin = context.user_data.pop('bw_origin', MENU_ORIGIN)
     if origin == START:
-        return await show_exercise_picker(update, context, get_db(context), note=note)
+        return await begin_workout(update, context, note)
     await show_main_menu(update, context, note=note)
     return MENU
 

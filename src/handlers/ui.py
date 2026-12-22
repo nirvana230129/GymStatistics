@@ -205,9 +205,25 @@ def build_workout_picker(
     *,
     header: str,
     note: str | None = None,
+    template: list[Exercise] | None = None,
+    show_all: bool = False,
 ) -> tuple[str, InlineKeyboardMarkup]:
-    """One button per exercise in the usual order; done ones are ticked with the set count."""
+    """
+    One button per exercise; done ones are ticked with the set count.
+
+    With a ``template`` only its machines (in its order) plus anything already done today are
+    listed, the rest hide behind «➕ Другие тренажёры» (``show_all``). Without one, the usual order.
+    """
     ordered = workout_order(exercises, typical)
+    narrowed = template is not None and not show_all
+    if narrowed:
+        listed = [item for item in template if not item.archived]
+        listed_ids = {item.id for item in listed}
+        extras = [item for item in ordered if counts.get(item.id) and item.id not in listed_ids]
+        ordered = listed + extras
+    elif template is not None:
+        order = {item.id: index for index, item in enumerate(template)}
+        ordered = sorted(ordered, key=lambda item: (order.get(item.id, len(order)),))
     text = header
     if note:
         text = f'{note}\n\n{text}'
@@ -222,6 +238,9 @@ def build_workout_picker(
         rows.append([button(caption, f'ex:{item.id}')])
     if not ordered:
         text += '\n\nПока пусто. Добавь тренажёр.'
+    if template is not None:
+        rows.append([button('📋 Только шаблон' if show_all else '➕ Другие тренажёры',
+                            'tplless' if show_all else 'tplmore')])
     rows.append([button(NEW_MACHINE, 'new_exercise')])
     rows.append([button(FINISH, 'finish')])
     return text, InlineKeyboardMarkup(rows)

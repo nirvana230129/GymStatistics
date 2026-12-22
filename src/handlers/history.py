@@ -82,6 +82,10 @@ async def history_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         return await show_history_dates(update, context)
     if data.startswith('histp:'):
         return await show_history_dates(update, context, int(data.split(':', 1)[1]))
+    if data.startswith('savetpl:'):
+        from handlers.templates import begin_save
+
+        return await begin_save(update, context, int(data.split(':', 1)[1]), 'history')
     if data == 'histmenu':
         await show_main_menu(update, context)
         return MENU
@@ -180,6 +184,10 @@ async def show_history_day(update, context, workout_date: str, note: str | None 
         for item in log
     ]
     rows = grid(buttons, 1)
+    if log:
+        session = db.get_session_by_date(date.fromisoformat(workout_date))
+        if session is not None:
+            rows.append([button('💾 Как шаблон', f'savetpl:{session.id}')])
     rows.append([button('📅 Изменить дату', f'hdate:{workout_date}')])
     rows.append([button('🗑 Удалить день…', f'hddel:{workout_date}')])
     rows.append([button(BACK, 'hist')])

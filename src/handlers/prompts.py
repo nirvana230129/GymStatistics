@@ -138,18 +138,25 @@ async def show_exercise_picker(
     session = db.get_session_by_id(context.user_data.get('session_id') or -1)
     counts = db.set_counts(session.id) if session else {}
     header = '<b>Выбери тренажёр</b>'
+    template_items = None
     if session:
         day = date.fromisoformat(session.date)
         title = f'Тренировка {short_label(day)}'
         if day != date.today():
             title += ' · задним числом'
+        template_id = db.session_template_id(session.id)
+        template = db.get_template(template_id) if template_id is not None else None
+        if template is not None:
+            template_items = db.template_exercises(template.id)
+            title += f' · {template.name}'
         header = f'<b>{esc(title)}</b>'
         if counts:
             sets = sum(counts.values())
             header += f'\nСделано: {len(counts)} упр. · {sets} подх.'
         header += '\nВыбери тренажёр.'
     text, markup = build_workout_picker(
-        db.get_all_exercises(), db.typical_order(), counts, header=header, note=note
+        db.get_all_exercises(), db.typical_order(), counts, header=header, note=note,
+        template=template_items, show_all=bool(context.user_data.get('tpl_all')),
     )
     await show(update, context, text, markup, fresh=fresh)
     return CHOOSE_EXERCISE

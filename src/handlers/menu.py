@@ -6,7 +6,7 @@ import io
 import json
 from datetime import date
 
-from telegram import InputFile, Update
+from telegram import InlineKeyboardMarkup, InputFile, Update
 from telegram.error import BadRequest, NetworkError, TimedOut
 from telegram.ext import ContextTypes
 
@@ -23,8 +23,9 @@ from handlers.common import (
 from handlers import body
 from handlers.machines import show_machines
 from handlers.progress import show_progress_picker
-from handlers.prompts import show_exercise_picker, show_main_menu
-from handlers.ui import main_keyboard
+from handlers.prompts import show_main_menu
+from handlers.templates import begin_save, begin_workout
+from handlers.ui import button, main_keyboard
 from handlers.workout_date import show_date_picker
 from stats import format_session_summary, summarize_session
 
@@ -55,7 +56,7 @@ async def menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> i
         context.user_data['editing_set_id'] = None
         if body.should_ask(db, context):
             return await body.begin_body_weight(update, context, origin=body.START)
-        return await show_exercise_picker(update, context, db)
+        return await begin_workout(update, context)
     if data == 'finish':
         return await finish_session(update, context)
     if data == 'pick_date':
@@ -64,6 +65,8 @@ async def menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> i
         return await show_machines(update, context)
     if data == 'progress':
         return await show_progress_picker(update, context)
+    if data.startswith('savetpl:'):
+        return await begin_save(update, context, int(data.split(':', 1)[1]), 'menu')
     if data == 'overview':
         return await body.send_overview(update, context)
     if data == 'bodyweight':
@@ -76,6 +79,7 @@ async def finish_session(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     session_id = context.user_data.get('session_id')
     session = db.get_session_by_id(session_id) if session_id else None
     session = session or db.get_open_session()
+    saved_unlabeled = False
 
     if session is None:
         text = 'Нет открытой тренировки.'
@@ -86,6 +90,7 @@ async def finish_session(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
             text = 'Пустая тренировка не сохранена.'
         else:
             db.close_session(session.id)
+            saved_unlabeled = db.session_template_id(session.id) is None
             safe_snapshot(db, backup_dir())
             text = (
                 f'Тренировка <code>{esc(session.date)}</code> закрыта.\n'
@@ -93,8 +98,13 @@ async def finish_session(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
             )
 
     context.user_data['session_id'] = None
+    context.user_data.pop('tpl_all', None)
     clear_transient(context)
-    await show(update, context, text, main_keyboard(False))
+    markup = main_keyboard(False)
+    if session is not None and saved_unlabeled:
+        rows = [[button('💾 Сохранить как шаблон', f'savetpl:{session.id}')]]
+        markup = InlineKeyboardMarkup(rows + list(markup.inline_keyboard))
+    await show(update, context, text, markup)
     return MENU
 
 

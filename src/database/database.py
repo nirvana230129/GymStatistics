@@ -6,9 +6,10 @@ sqlite3.register_adapter(date, lambda value: value.isoformat())
 sqlite3.register_adapter(datetime, lambda value: value.isoformat(sep=' '))
 
 from . import migrations
-from .models import Exercise, Session, SetRow
+from .models import Exercise, Session, SetRow, Template
 from .suggestion import suggest_next
 from .tables.exercises import (
+    COLUMNS as EXERCISE_COLUMNS,
     _UNSET,
     BODYWEIGHT,
     CARDIO,
@@ -53,6 +54,26 @@ class Database:
                 kg REAL NOT NULL CHECK(kg > 0)
             );
         """)
+        self._cursor.execute("""
+            CREATE TABLE IF NOT EXISTS Templates (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL UNIQUE,
+                position INTEGER NOT NULL
+            );
+        """)
+        self._cursor.execute("""
+            CREATE TABLE IF NOT EXISTS TemplateItems (
+                template_id INTEGER NOT NULL REFERENCES Templates(id) ON DELETE CASCADE,
+                exercise_id INTEGER NOT NULL REFERENCES Exercises(id) ON DELETE CASCADE,
+                position INTEGER NOT NULL,
+                PRIMARY KEY (template_id, exercise_id)
+            );
+        """)
+        if not self._sessions_table.has_column('template_id'):
+            self._cursor.execute(
+                'ALTER TABLE Sessions ADD COLUMN template_id INTEGER '
+                'REFERENCES Templates(id) ON DELETE SET NULL;'
+            )
         # Additive migration: per-set timestamps (older rows keep NULL).
         if not self._workouts_table.has_column('created_at'):
             self._cursor.execute('ALTER TABLE Workouts ADD COLUMN created_at TEXT;')
@@ -307,6 +328,171 @@ class Database:
             ORDER BY S.date;
         """)
         return [date.fromisoformat(row[0]) for row in self._cursor.fetchall()]
+
+    # --- Workout templates ---
+
+    def templates(self) -> list[Template]:
+        """Templates in their rotation order."""
+        self._cursor.execute('SELECT id, name, position FROM Templates ORDER BY position, id;')
+        return [Template._make(row) for row in self._cursor.fetchall()]
+
+    def get_template(self, template_id: int) -> Template | None:
+        self._cursor.execute(
+            'SELECT id, name, position FROM Templates WHERE id = ?;', (template_id,)
+        )
+        row = self._cursor.fetchone()
+        return Template._make(row) if row else None
+
+    def template_exercises(self, template_id: int) -> list[Exercise]:
+        """Machines of a template in the template's order (archived ones included)."""
+        columns = ', '.join(f'E.{name}' for name in EXERCISE_COLUMNS.split(', '))
+        self._cursor.execute(
+            f'SELECT {columns} FROM TemplateItems T JOIN Exercises E ON E.id = T.exercise_id '
+            'WHERE T.template_id = ? ORDER BY T.position;',
+            (template_id,),
+        )
+        return [Exercise._make(row) for row in self._cursor.fetchall()]
+
+    def create_template(self, name: str, exercise_ids: list[int] | tuple[int, ...] = ()) -> int:
+        name = name.strip()
+        if not name:
+            raise ValueError('Template name is empty')
+        self._cursor.execute('SELECT COALESCE(MAX(position), 0) + 1 FROM Templates;')
+        position = self._cursor.fetchone()[0]
+        try:
+            self._cursor.execute(
+                'INSERT INTO Templates (name, position) VALUES (?, ?);', (name, position)
+            )
+        except sqlite3.IntegrityError as exc:
+            raise ValueError(f'Template "{name}" already exists') from exc
+        template_id = self._cursor.lastrowid
+        for index, exercise_id in enumerate(dict.fromkeys(exercise_ids), 1):
+            self._cursor.execute(
+                'INSERT INTO TemplateItems (template_id, exercise_id, position) VALUES (?, ?, ?);',
+                (template_id, exercise_id, index),
+            )
+        self.commit()
+        return template_id
+
+    def rename_template(self, template_id: int, name: str) -> None:
+        name = name.strip()
+        if not name:
+            raise ValueError('Template name is empty')
+        try:
+            self._cursor.execute('UPDATE Templates SET name = ? WHERE id = ?;', (name, template_id))
+        except sqlite3.IntegrityError as exc:
+            raise ValueError(f'Template "{name}" already exists') from exc
+        self.commit()
+
+    def delete_template(self, template_id: int) -> None:
+        self._cursor.execute('DELETE FROM Templates WHERE id = ?;', (template_id,))
+        self.commit()
+
+    def add_template_item(self, template_id: int, exercise_id: int) -> None:
+        self._cursor.execute(
+            'SELECT COALESCE(MAX(position), 0) + 1 FROM TemplateItems WHERE template_id = ?;',
+            (template_id,),
+        )
+        position = self._cursor.fetchone()[0]
+        self._cursor.execute(
+            'INSERT OR IGNORE INTO TemplateItems (template_id, exercise_id, position) VALUES (?, ?, ?);',
+            (template_id, exercise_id, position),
+        )
+        self.commit()
+
+    def remove_template_item(self, template_id: int, exercise_id: int) -> None:
+        self._cursor.execute(
+            'DELETE FROM TemplateItems WHERE template_id = ? AND exercise_id = ?;',
+            (template_id, exercise_id),
+        )
+        self._renumber_template(template_id)
+        self.commit()
+
+    def _renumber_template(self, template_id: int) -> None:
+        self._cursor.execute(
+            'SELECT exercise_id FROM TemplateItems WHERE template_id = ? ORDER BY position;',
+            (template_id,),
+        )
+        for index, (exercise_id,) in enumerate(self._cursor.fetchall(), 1):
+            self._cursor.execute(
+                'UPDATE TemplateItems SET position = ? WHERE template_id = ? AND exercise_id = ?;',
+                (index, template_id, exercise_id),
+            )
+
+    def move_template_item(self, template_id: int, exercise_id: int, delta: int) -> None:
+        """Shift a machine up (``-1``) or down (``+1``) inside a template."""
+        ids = [item.id for item in self.template_exercises(template_id)]
+        if exercise_id not in ids:
+            return
+        index = ids.index(exercise_id)
+        target = index + delta
+        if not 0 <= target < len(ids):
+            return
+        ids[index], ids[target] = ids[target], ids[index]
+        for position, item_id in enumerate(ids, 1):
+            self._cursor.execute(
+                'UPDATE TemplateItems SET position = ? WHERE template_id = ? AND exercise_id = ?;',
+                (position, template_id, item_id),
+            )
+        self.commit()
+
+    def move_template(self, template_id: int, delta: int) -> None:
+        """Shift a template earlier (``-1``) or later (``+1``) in the rotation."""
+        ids = [item.id for item in self.templates()]
+        if template_id not in ids:
+            return
+        index = ids.index(template_id)
+        target = index + delta
+        if not 0 <= target < len(ids):
+            return
+        ids[index], ids[target] = ids[target], ids[index]
+        for position, item_id in enumerate(ids, 1):
+            self._cursor.execute('UPDATE Templates SET position = ? WHERE id = ?;', (position, item_id))
+        self.commit()
+
+    def set_session_template(self, session_id: int, template_id: int | None) -> None:
+        self._cursor.execute(
+            'UPDATE Sessions SET template_id = ? WHERE id = ?;', (template_id, session_id)
+        )
+        self.commit()
+
+    def session_template_id(self, session_id: int) -> int | None:
+        self._cursor.execute('SELECT template_id FROM Sessions WHERE id = ?;', (session_id,))
+        row = self._cursor.fetchone()
+        return row[0] if row else None
+
+    def last_template_session(self) -> tuple[int, date] | None:
+        """The latest workout that used a template: ``(template_id, day)``."""
+        self._cursor.execute("""
+            SELECT S.template_id, S.date FROM Sessions S
+            WHERE S.template_id IS NOT NULL
+              AND EXISTS (SELECT 1 FROM Schedule SC JOIN Workouts W ON W.schedule_id = SC.id
+                          WHERE SC.session_id = S.id)
+            ORDER BY S.date DESC, S.id DESC LIMIT 1;
+        """)
+        row = self._cursor.fetchone()
+        return (row[0], date.fromisoformat(row[1])) if row else None
+
+    def next_template(self) -> Template | None:
+        """The template that follows the last used one in the rotation (the first when none yet)."""
+        templates = self.templates()
+        if not templates:
+            return None
+        last = self.last_template_session()
+        if last is None:
+            return templates[0]
+        ids = [item.id for item in templates]
+        if last[0] not in ids:
+            return templates[0]
+        return templates[(ids.index(last[0]) + 1) % len(templates)]
+
+    def session_exercise_ids(self, session_id: int) -> list[int]:
+        """Machines done in a workout, in the order they were done."""
+        self._cursor.execute(
+            'SELECT exercise_id FROM Schedule WHERE session_id = ? ORDER BY order_number;',
+            (session_id,),
+        )
+        return [row[0] for row in self._cursor.fetchall()]
 
     # --- Body weight ---
 

@@ -10,6 +10,7 @@ taken from the environment or from the ``.env`` file in the project root).
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 import warnings
@@ -30,8 +31,21 @@ from telegram.ext import (
     filters,
 )
 
+import backup
 from backup import safe_snapshot
-from handlers import body, history, machines, menu, new_exercise, progress, session, settings, workout_date
+from localtime import apply_timezone
+from handlers import (
+    body,
+    history,
+    machines,
+    menu,
+    new_exercise,
+    progress,
+    session,
+    settings,
+    templates,
+    workout_date,
+)
 from handlers.common import (
     BODY_WEIGHT,
     CHOOSE_EXERCISE,
@@ -53,6 +67,10 @@ from handlers.common import (
     SETTING_NAME,
     SETTING_VALUE,
     SETTINGS,
+    TEMPLATE_INPUT,
+    TEMPLATE_PICK,
+    TEMPLATES,
+    allowed_user_ids,
     auth_gate,
     backup_dir,
     error_handler,
@@ -127,6 +145,12 @@ def build_conversation() -> ConversationHandler:
                 CallbackQueryHandler(body.body_callback, pattern=r'^bw'),
                 MessageHandler(TEXT, body.body_text),
             ],
+            TEMPLATE_PICK: [CallbackQueryHandler(templates.choice_callback, pattern=r'^tpc')],
+            TEMPLATES: [CallbackQueryHandler(templates.templates_callback, pattern=r'^tm')],
+            TEMPLATE_INPUT: [
+                CallbackQueryHandler(templates.templates_callback, pattern=r'^tm'),
+                MessageHandler(TEXT, templates.template_text),
+            ],
             MACHINES: [CallbackQueryHandler(machines.machines_callback, pattern=r'^mx')],
             MACHINE_INPUT: [
                 CallbackQueryHandler(machines.machines_callback, pattern=r'^mx'),
@@ -163,7 +187,14 @@ def build_conversation() -> ConversationHandler:
 
 
 async def _post_init(application: Application) -> None:
-    safe_snapshot(open_db(application), backup_dir())
+    db = open_db(application)
+    safe_snapshot(db, backup_dir())
+    if os.environ.get('GYM_TELEGRAM_BACKUP') == '1':
+        hour = int(os.environ.get('GYM_BACKUP_HOUR', backup.DEFAULT_BACKUP_HOUR))
+        # A plain asyncio task: it must not delay shutdown (PTB awaits its own tasks on stop).
+        application.bot_data['nightly_backup'] = asyncio.create_task(
+            backup.daily_backup_loop(application, db, backup_dir(), sorted(allowed_user_ids()), hour)
+        )
     try:
         await application.bot.set_my_commands([
             BotCommand('start', 'Меню'),
@@ -172,6 +203,12 @@ async def _post_init(application: Application) -> None:
         ])
     except Exception:  # a missing command list must never stop the bot
         logger.warning('Could not register the command list', exc_info=True)
+
+
+async def _post_shutdown(application: Application) -> None:
+    task = application.bot_data.pop('nightly_backup', None)
+    if task is not None:
+        task.cancel()
 
 
 def build_application(bot=None) -> Application:
@@ -186,7 +223,7 @@ def build_application(bot=None) -> Application:
         store_data=PersistenceInput(bot_data=False, chat_data=False, callback_data=False),
         update_interval=30,
     )
-    builder = Application.builder().persistence(persistence).post_init(_post_init)
+    builder = Application.builder().persistence(persistence).post_init(_post_init).post_shutdown(_post_shutdown)
     application = (builder.bot(bot) if bot is not None else builder.token(token)).build()
 
     application.add_handler(TypeHandler(Update, auth_gate), group=-1)
@@ -204,6 +241,7 @@ def build_application(bot=None) -> Application:
 def main() -> None:
     # Read secrets from <project root>/.env; real environment variables win over the file.
     load_dotenv(Path(__file__).resolve().parent.parent / '.env')
+    apply_timezone(os.environ.get('GYM_TIMEZONE'))
     build_application().run_polling(allowed_updates=Update.ALL_TYPES)
 
 

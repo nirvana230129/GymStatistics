@@ -16,7 +16,7 @@ from dates import (
 )
 from handlers.common import DATE_PICK, MENU, esc, get_db, safe_answer, show
 from handlers.history import show_history_day
-from handlers.prompts import show_exercise_picker, show_main_menu
+from handlers.prompts import show_main_menu
 from handlers.ui import BACK, button, grid
 
 START = 'start'
@@ -114,7 +114,9 @@ async def _start_workout(update, context, day: date) -> int:
             f'Тренировка <b>{esc(short_label(day))}</b> ({relative_label(day, today)}). '
             'Время отдыха и длительность не считаются.'
         )
-    return await show_exercise_picker(update, context, db, note=note + closed_note)
+    from handlers.templates import begin_workout
+
+    return await begin_workout(update, context, note + closed_note)
 
 
 async def _choose(update, context, day: date) -> int:
