@@ -590,6 +590,9 @@ def test_chart_buttons_redraw_the_message_from_any_state(env):
         photo = [data for endpoint, data in bot._calls if endpoint == 'sendPhoto'][-1]
         labels = [b.text for row in photo['reply_markup'].inline_keyboard for b in row]
         assert labels == ['• Последние 10', 'Всё']
+        assert 'Группа:' in bot.last_screen()
+        assert f'mxprog:{machine}' in bot.last_buttons()
+        assert any(endpoint == 'editMessageReplyMarkup' for endpoint, _ in bot._calls)
 
         await chat.press(f'pgr:{machine}:main:all')
         assert [endpoint for endpoint, _ in bot._calls].count('editMessageMedia') == 1

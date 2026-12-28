@@ -201,11 +201,14 @@ def test_the_menu_says_workouts_and_opens_progress_from_the_machine(env):
         await chat.press('machines')
         await chat.press(f'mx:{machine}')
         assert f'mxprog:{machine}' in bot.last_buttons()
+        before = sum(1 for endpoint, _ in bot._calls if endpoint == 'sendMessage')
         await chat.press(f'mxprog:{machine}')
         captions = [data.get('caption') or data.get('text') or '' for endpoint, data in bot._calls
                     if endpoint in ('sendPhoto', 'sendMessage')]
         assert any('Lat Pulldown' in text and 'тренировок:' in text for text in captions)
         assert 'Lat Pulldown' in bot.last_screen() and 'Группа:' in bot.last_screen()
+        assert any(endpoint == 'editMessageReplyMarkup' for endpoint, _ in bot._calls)
+        assert sum(1 for endpoint, _ in bot._calls if endpoint == 'sendMessage') > before
 
     _scenario(env, body)
 

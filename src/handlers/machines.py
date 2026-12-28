@@ -90,7 +90,9 @@ def _card_text(db, exercise) -> str:
     return '\n'.join(lines)
 
 
-async def show_machine(update, context, exercise_id: int, note: str | None = None) -> int:
+async def show_machine(
+    update, context, exercise_id: int, note: str | None = None, *, fresh: bool = False
+) -> int:
     db = get_db(context)
     exercise = db.get_exercise_by_id(exercise_id)
     if exercise is None:
@@ -117,7 +119,7 @@ async def show_machine(update, context, exercise_id: int, note: str | None = Non
     text = _card_text(db, exercise)
     if note:
         text = f'{note}\n\n{text}'
-    await show(update, context, text, InlineKeyboardMarkup(rows))
+    await show(update, context, text, InlineKeyboardMarkup(rows), fresh=fresh)
     return MACHINES
 
 
@@ -284,7 +286,7 @@ async def machines_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) 
         if exercise is None:
             return await show_machines(update, context, note='Тренажёр не найден.')
         await send_exercise_progress(update, context, exercise)
-        return await show_machine(update, context, exercise.id)
+        return await show_machine(update, context, exercise.id, fresh=True)
 
     if data.startswith('mx:'):
         return await show_machine(update, context, int(data.split(':', 1)[1]))
