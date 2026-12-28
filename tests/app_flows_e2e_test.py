@@ -305,7 +305,7 @@ def test_day_screen_has_the_summary_in_the_text_and_names_on_buttons(env):
         await chat.press('hist')
         await chat.press('hd:2025-03-01')
         assert '<b>Lat Pulldown (Широчайшие)</b> — 2.5×10 ×3 · 😤3' in bot.last_screen()
-        assert '1 упр. · 3 подх.' in bot.last_screen()
+        assert '1 упр. · подходов: 3' in bot.last_screen()
         assert 'Lat Pulldown (Широчайшие)' in bot.last_button_texts()
         assert not any('· 3' in label for label in bot.last_button_texts())
         assert bot.last_button_texts()[-1].startswith('⬅️')
@@ -522,6 +522,9 @@ def test_cardio_time_is_minutes_unless_a_suffix_says_seconds(env):
         await chat.press('feel:4')
 
         assert [row.time for row in db.get_all_workouts()] == [180, 90, 45]
+        await chat.press('next_exercise')
+        assert 'этапов: 3' in bot.last_screen()
+        assert 'подходов' not in bot.last_screen()
 
     _scenario(env, body)
 
@@ -581,8 +584,9 @@ def test_chart_buttons_redraw_the_message_from_any_state(env):
             db.close_session(session.id)
 
         await chat.command('start')
-        await chat.press('progress')
-        await chat.press(f'pg:{machine}')
+        await chat.press('machines')
+        await chat.press(f'mx:{machine}')
+        await chat.press(f'mxprog:{machine}')
         photo = [data for endpoint, data in bot._calls if endpoint == 'sendPhoto'][-1]
         labels = [b.text for row in photo['reply_markup'].inline_keyboard for b in row]
         assert labels == ['• Последние 10', 'Всё']

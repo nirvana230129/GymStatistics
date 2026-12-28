@@ -147,7 +147,7 @@ def main_keyboard(has_open: bool) -> InlineKeyboardMarkup:
         [button('▶️ Продолжить' if has_open else '▶️ Начать тренировку',
                 'resume' if has_open else 'start_session')],
         [button('📅 За другую дату', 'pick_date')],
-        [button('📋 Записи', 'hist'), button('📈 Прогресс', 'progress')],
+        [button('📋 Тренировки', 'hist')],
         [button('📊 Статистика', 'overview'), button('⚖️ Вес тела', 'bodyweight')],
         [button('🛠 Тренажёры', 'machines')],
     ]

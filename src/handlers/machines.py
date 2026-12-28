@@ -85,7 +85,8 @@ def _card_text(db, exercise) -> str:
         lines.append(f'Настройки: {esc(settings.replace(chr(10), "; "))}')
     sets, workouts = db.exercise_usage(exercise.id)
     if sets:
-        lines.append(f'В истории: {sets} подх. в {workouts} трен.')
+        unit = 'этап.' if exercise.type == CARDIO else 'подх.'
+        lines.append(f'В истории: {sets} {unit} в {workouts} трен.')
     return '\n'.join(lines)
 
 
@@ -104,6 +105,7 @@ async def show_machine(update, context, exercise_id: int, note: str | None = Non
         rows[-1].append(button('⚖️ Тип веса', f'mxw:{exercise_id}'))
         if exercise.weight_type != BODYWEIGHT:
             rows.append([button('✏️ Шаг веса', f'mxe:step:{exercise_id}')])
+    rows.append([button('📈 Прогресс', f'mxprog:{exercise_id}')])
     rows.append([button('⚙️ Настройки тренажёра', f'mxset:{exercise_id}')])
     if exercise.archived:
         rows.append([button('♻️ Вернуть из архива', f'mxunarc:{exercise_id}')])
@@ -274,6 +276,15 @@ async def machines_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) 
             ]),
         )
         return MACHINES
+
+    if data.startswith('mxprog:'):
+        from handlers.progress import send_exercise_progress
+
+        exercise = db.get_exercise_by_id(int(data.split(':', 1)[1]))
+        if exercise is None:
+            return await show_machines(update, context, note='Тренажёр не найден.')
+        await send_exercise_progress(update, context, exercise)
+        return await show_machine(update, context, exercise.id)
 
     if data.startswith('mx:'):
         return await show_machine(update, context, int(data.split(':', 1)[1]))

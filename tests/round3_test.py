@@ -173,6 +173,86 @@ def test_rest_choice_cycles_and_can_be_switched_off():
     assert rest_seconds(context) is None
 
 
+def test_a_bare_history_weight_means_three_sets():
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+    from rebuild_history import parse_exercise_line
+
+    bare = parse_exercise_line('Ноги снизу вверх — 40; 2/5')
+    assert [item['weight'] for item in bare['sets']] == [40, 40, 40]
+    two = parse_exercise_line('Дельта — 37.5; оценки 4,4/5')
+    assert len(two['sets']) == 2
+    arrow = parse_exercise_line('Спина — 30->35 (1,2); 2/5')
+    assert [item['weight'] for item in arrow['sets']] == [30, 35, 35]
+
+
+def test_the_menu_says_workouts_and_opens_progress_from_the_machine(env):
+    async def body(application, bot, chat):
+        await chat.command('start')
+        labels = bot.last_button_texts()
+        assert '📋 Тренировки' in labels
+        assert '📈 Прогресс' not in labels
+        await chat.press('hist')
+        assert 'Тренировки' in bot.last_screen() or 'Тренировок пока нет' in bot.last_screen()
+
+        machine = open_db(application).get_exercise('Lat Pulldown').id
+        await chat.command('start')
+        await chat.press('machines')
+        await chat.press(f'mx:{machine}')
+        assert f'mxprog:{machine}' in bot.last_buttons()
+        await chat.press(f'mxprog:{machine}')
+        captions = [data.get('caption') or data.get('text') or '' for endpoint, data in bot._calls
+                    if endpoint in ('sendPhoto', 'sendMessage')]
+        assert any('Lat Pulldown' in text and 'тренировок:' in text for text in captions)
+        assert 'Lat Pulldown' in bot.last_screen() and 'Группа:' in bot.last_screen()
+
+    _scenario(env, body)
+
+
+def test_history_add_button_says_stage_for_cardio(env):
+    async def body(application, bot, chat):
+        db = open_db(application)
+        db.add_exercise('Treadmill', alias='Дорожка', exercise_type='cardio', target_muscle_group='Кардио')
+        session = db.open_session(date(2025, 3, 1))
+        db.add_set('Treadmill', time=180, speed=6, feeling=3, session_id=session.id)
+        db.close_session(session.id)
+        exercise_id = db.get_exercise('Treadmill').id
+
+        await chat.command('start')
+        await chat.press('hist')
+        await chat.press('hd:2025-03-01')
+        await chat.press(f'he:2025-03-01:{exercise_id}')
+        assert '➕ Добавить этап' in bot.last_button_texts()
+        assert '➕ Добавить подход' not in bot.last_button_texts()
+
+    _scenario(env, body)
+
+
+def test_fill_adds_the_two_missing_history_sets(tmp_path):
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+    from fill_history_sets import fill
+
+    path = tmp_path / 'gym.db'
+    db = Database(str(path))
+    db.add_exercise('Wide Grip Lat Pulldown', alias='Спина')
+    db.add_exercise('Wide Pull Up', alias='Подтягивания', weight_type='assisted')
+    session = db.open_session(date(2025, 3, 11))
+    db.add_set('Wide Grip Lat Pulldown', weight=30, repetitions=10, session_id=session.id)
+    db.add_set('Wide Pull Up', weight=14, repetitions=9, feeling=4, session_id=session.id)
+    db.close_session(session.id)
+    db.close()
+
+    assert fill(str(path)) == 1
+    db = Database(str(path))
+    assert [row.weight for row in db.get_sets_for_exercise('Wide Grip Lat Pulldown', workout_date=date(2025, 3, 11))] == [30, 30, 30]
+    assert len(db.get_sets_for_exercise('Wide Pull Up', workout_date=date(2025, 3, 11))) == 1
+    db.close()
+    assert fill(str(path)) == 0
+
+
 def test_fresh_database_is_version_4(tmp_path):
     db = Database(str(tmp_path / 'fresh.db'))
     try:

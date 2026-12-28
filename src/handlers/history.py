@@ -15,10 +15,21 @@ from handlers.prompts import (
     remember_exercise,
     show_main_menu,
 )
-from handlers.ui import BACK, HOME, build_exercise_picker, button, format_set, grid, set_dict
+from handlers.ui import (
+    BACK,
+    HOME,
+    build_exercise_picker,
+    button,
+    format_set,
+    grid,
+    is_cardio_mode,
+    mode_of,
+    set_dict,
+)
 from stats import (
     format_duration,
     format_exercise_summary,
+    sets_label,
     summarize_session,
 )
 from bot_choices import fmt_num
@@ -36,7 +47,7 @@ def format_day_summary(log: list[dict]) -> str:
     summary = summarize_session(log)
     if not summary['sets']:
         return ''
-    parts = [f"{summary['exercises']} упр.", f"{summary['sets']} подх."]
+    parts = [f"{summary['exercises']} упр.", sets_label(summary['sets'], summary.get('stages') or 0)]
     if summary['volume']:
         parts.append(f"объём {fmt_num(round(summary['volume']))} кг")
     if summary['distance']:
@@ -50,7 +61,7 @@ async def show_history_dates(update, context, page: int = 0) -> int:
     db = get_db(context)
     dates = db.get_all_dates()[::-1]
     if not dates:
-        await show_main_menu(update, context, note='Записей пока нет.')
+        await show_main_menu(update, context, note='Тренировок пока нет.')
         return MENU
 
     pages = (len(dates) + PAGE_SIZE - 1) // PAGE_SIZE
@@ -68,7 +79,7 @@ async def show_history_dates(update, context, page: int = 0) -> int:
     if nav:
         rows.append(nav)
     rows.append([button(HOME, 'histmenu')])
-    title = f'<b>📋 Записи</b> · {page + 1}/{pages}' if pages > 1 else '<b>📋 Записи</b>'
+    title = f'<b>📋 Тренировки</b> · {page + 1}/{pages}' if pages > 1 else '<b>📋 Тренировки</b>'
     await show(update, context, title, InlineKeyboardMarkup(rows))
     return HISTORY
 
@@ -241,7 +252,8 @@ async def show_history_exercise(
             button(f'✏️ Править {index}', f"hs:{item_set['id']}"),
             button(f'🗑 Удалить {index}', f"hdels:{item_set['id']}"),
         ])
-    rows.append([button('➕ Добавить подход', f'hadd:{workout_date}:{exercise_id}')])
+    add = '➕ Добавить этап' if is_cardio_mode(mode_of(exercise)) else '➕ Добавить подход'
+    rows.append([button(add, f'hadd:{workout_date}:{exercise_id}')])
     rows.append([button('🗑 Убрать упражнение из дня…', f'hdelx:{workout_date}:{exercise_id}')])
     rows.append([button(BACK, f'hd:{workout_date}')])
     await show(update, context, '\n'.join(lines), InlineKeyboardMarkup(rows))

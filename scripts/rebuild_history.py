@@ -357,6 +357,10 @@ def _parse_strength(name: str, body: str, *, assisted: bool) -> tuple[list[dict]
         # "30" already handled; "2.5" ok
         raise
 
+    # A bare weight ("40") or one score ("40; 2/5") means three identical sets.
+    if len(weights) == 1 and (feelings is None or len(feelings) == 1):
+        weights = weights * 3
+
     if feelings is None:
         feelings = [None] * len(weights)
     elif len(feelings) == 1:

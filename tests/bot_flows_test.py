@@ -176,8 +176,10 @@ class TestExercisePicker:
         main = [button.text for button in _buttons(main_keyboard(True))]
         after = [button.text for button in _buttons(after_set_keyboard())]
         assert main[0].startswith('▶️') and any(label.startswith('📅') for label in main)
-        assert any(label.startswith('📈') for label in main)
+        assert any(label.startswith('📋') for label in main)
         assert any(label.startswith('🛠') for label in main)
+        assert not any(label.startswith('📈') for label in main)
+        assert any(label.startswith('📈') for label in after)
         assert main[-1].startswith('🏁')
         assert any(label.startswith('📋') for label in after)
         assert any(label.startswith('⚙️') for label in after)

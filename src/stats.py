@@ -359,7 +359,8 @@ def format_exercise_summary(entry: dict) -> str:
     """Short line for a day screen: ``2.5×10 ×3 · 😤3`` / ``3.2 км · 15 мин``."""
     sets = entry.get('sets') or []
     if not sets:
-        return 'нет подходов'
+        mode = exercise_mode(entry.get('type'), entry.get('weight_type'), entry.get('cardio_kind'))
+        return 'нет этапов' if mode in (MODE_CARDIO, MODE_BIKE) else 'нет подходов'
     mode = exercise_mode(entry.get('type'), entry.get('weight_type'), entry.get('cardio_kind'))
     feelings = [item['feeling'] for item in sets if item.get('feeling') is not None]
 
@@ -423,6 +424,7 @@ def format_set_line(item: dict, *, mode: str = MODE_WEIGHT, bar: float | None = 
 def summarize_session(log: list[dict]) -> dict:
     """Totals for a finished workout built from ``Database.session_log``."""
     sets = 0
+    stages = 0
     volume = 0.0
     distance = 0.0
     feelings: list[int] = []
@@ -439,6 +441,8 @@ def summarize_session(log: list[dict]) -> dict:
             distance += cardio_distance(entry['sets'])
         for item in entry['sets']:
             sets += 1
+            if mode in (MODE_CARDIO, MODE_BIKE):
+                stages += 1
             if item.get('feeling') is not None:
                 feelings.append(item['feeling'])
             if item.get('created_at'):
@@ -451,6 +455,7 @@ def summarize_session(log: list[dict]) -> dict:
     return {
         'exercises': exercises,
         'sets': sets,
+        'stages': stages,
         'volume': volume,
         'distance': distance,
         'avg_feeling': sum(feelings) / len(feelings) if feelings else None,
@@ -458,10 +463,21 @@ def summarize_session(log: list[dict]) -> dict:
     }
 
 
+def sets_label(total: int, stages: int) -> str:
+    """``подходов: 6`` / ``этапов: 5`` / ``подходов: 6 · этапов: 5``."""
+    strength = total - stages
+    parts = []
+    if strength or not stages:
+        parts.append(f'подходов: {strength}')
+    if stages:
+        parts.append(f'этапов: {stages}')
+    return ' · '.join(parts)
+
+
 def format_session_summary(summary: dict) -> str:
     parts = [
         f"упражнений: {summary['exercises']}",
-        f"подходов: {summary['sets']}",
+        sets_label(summary['sets'], summary.get('stages') or 0),
     ]
     if summary['volume']:
         parts.append(f"объём: {fmt_num(round(summary['volume']))} кг")

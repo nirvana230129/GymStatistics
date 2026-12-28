@@ -39,7 +39,7 @@ from handlers.ui import (
 )
 from handlers.ui import is_cardio_mode
 from plates import bar_of, to_plate
-from stats import MODE_ASSISTED, MODE_BODYWEIGHT, MODE_BIKE, MODE_CARDIO, format_rest
+from stats import MODE_ASSISTED, MODE_BODYWEIGHT, MODE_BIKE, MODE_CARDIO, format_rest, sets_label
 
 REST_NOTE_MAX_SECONDS = 30 * 60
 
@@ -170,7 +170,12 @@ async def show_exercise_picker(
         header = f'<b>{esc(title)}</b>'
         if counts:
             sets = sum(counts.values())
-            header += f'\nСделано: {len(counts)} упр. · {sets} подх.'
+            stages = 0
+            for exercise_id, count in counts.items():
+                item = db.get_exercise_by_id(exercise_id)
+                if item is not None and item.type == 'cardio':
+                    stages += count
+            header += f'\nСделано: {len(counts)} упр. · {sets_label(sets, stages)}'
         header += '\nВыбери тренажёр.'
     text, markup = build_workout_picker(
         db.get_all_exercises(), db.typical_order(), counts, header=header, note=note,
