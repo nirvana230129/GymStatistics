@@ -120,7 +120,6 @@ def test_every_text_prompt_of_the_wizard_has_a_cancel_button(env):
         await chat.press('newskip')
         assert 'newcancel' in bot.last_buttons()
         await chat.press('grp:0')
-        await chat.press('type:strength')
         await chat.press('wtype:normal')
         assert 'newcancel' in bot.last_buttons()
         assert 'step:2.5' in bot.last_buttons()

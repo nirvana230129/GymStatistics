@@ -52,7 +52,7 @@ def screen(monkeypatch):
     """Replace ``show`` everywhere and record the last rendered screen."""
     captured = SimpleNamespace(text=None, markup=None, fresh=False, count=0)
 
-    async def fake_show(update, context, text, markup=None, *, fresh=False):
+    async def fake_show(update, context, text, markup=None, *, fresh=False, replace=False):
         captured.text, captured.markup, captured.fresh = text, markup, fresh
         captured.count += 1
         context.user_data['prompt'] = (1, 10)
@@ -472,7 +472,6 @@ class TestNewExercise:
         assert groups[:4] == ['Шея', 'Плечи', 'Грудь', 'Спина'] and 'Без группы' in groups
 
         run(new_exercise.new_group_text(_text_update('Квадрицепс'), context))
-        run(new_exercise.new_type(_callback_update('type:strength'), context))
         run(new_exercise.new_weight_type(_callback_update('wtype:normal'), context))
         state = run(new_exercise.new_step(_text_update('5'), context))
 

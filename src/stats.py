@@ -10,17 +10,21 @@ from statistics import median
 
 from bot_choices import FEELING_ICONS, fmt_num, unit_label
 from duration import format_clock
+from plates import format_total
 
 MODE_WEIGHT = 'weight'
 MODE_ASSISTED = 'assisted'
 MODE_BODYWEIGHT = 'bodyweight'
 MODE_CARDIO = 'cardio'
+MODE_BIKE = 'bike'
 
 
-def exercise_mode(exercise_type: str | None, weight_type: str | None) -> str:
-    """How an exercise is measured: weight x reps, assistance, reps only or cardio."""
+def exercise_mode(
+    exercise_type: str | None, weight_type: str | None, cardio_kind: str | None = None
+) -> str:
+    """How an exercise is measured: weight x reps, assistance, reps only, treadmill or bike."""
     if exercise_type == 'cardio':
-        return MODE_CARDIO
+        return MODE_BIKE if cardio_kind == 'bike' else MODE_CARDIO
     if weight_type == 'assisted':
         return MODE_ASSISTED
     if weight_type == 'bodyweight':
@@ -37,6 +41,7 @@ class SetPoint:
     feeling: int | None = None
     time: int | None = None
     speed: float | None = None
+    level: float | None = None
 
 
 @dataclass(frozen=True)
@@ -76,6 +81,7 @@ def _point(row) -> SetPoint:
         feeling=_get(row, 'feeling'),
         time=_get(row, 'time'),
         speed=_get(row, 'speed'),
+        level=_get(row, 'level'),
     )
 
 
@@ -99,7 +105,7 @@ def body_lookup(entries: list[tuple[date, float]]):
 
 
 def summarize_days(
-    days: list[tuple[str, list]], *, mode: str = MODE_WEIGHT, body_of=None
+    days: list[tuple[str, list]], *, mode: str = MODE_WEIGHT, body_of=None, distance_of=None
 ) -> list[DayStat]:
     """Collapse ``[(iso_date, sets)]`` into one :class:`DayStat` per day.
 
@@ -114,6 +120,30 @@ def summarize_days(
         avg_feeling = sum(feelings) / len(feelings) if feelings else None
         day = date.fromisoformat(iso_day)
         points = tuple(_point(row) for row in rows)
+
+        if mode == MODE_BIKE:
+            seconds = sum(_get(row, 'time') or 0 for row in rows)
+            weighted = sum((_get(row, 'time') or 0) * (_get(row, 'level') or 0) for row in rows)
+            levels = [_get(row, 'level') for row in rows if _get(row, 'level') is not None]
+            peak = max(levels) if levels else None
+            peak_seconds = sum(
+                _get(row, 'time') or 0 for row in rows if peak is not None and _get(row, 'level') == peak
+            )
+            entered = distance_of(iso_day) if distance_of else None
+            result.append(DayStat(
+                day=day,
+                sets=len(rows),
+                value=round(weighted / seconds, 2) if seconds and levels else None,
+                reps=None,
+                volume=0.0,
+                avg_feeling=avg_feeling,
+                minutes=seconds / 60,
+                distance=entered,
+                peak_speed=peak,
+                peak_seconds=peak_seconds,
+                points=points,
+            ))
+            continue
 
         if mode == MODE_CARDIO:
             seconds = sum(_get(row, 'time') or 0 for row in rows)
@@ -220,8 +250,24 @@ def format_avg_feeling(value: float) -> str:
     return f'{icon}{number}'
 
 
+def _rpm_text(item: dict) -> str:
+    low, high = item.get('rpm_min'), item.get('rpm_max')
+    if low is None:
+        return ''
+    if high is None or high == low:
+        return f'{low} об/мин'
+    return f'{low}–{high} об/мин'
+
+
 def _day_line(item: DayStat, *, mode: str) -> str:
-    if mode == MODE_CARDIO:
+    if mode == MODE_BIKE:
+        value = f'сопр. {fmt_num(item.value)}' if item.value is not None else '—'
+        text = f'{value} · {format_duration(item.minutes or 0)}'
+        if item.distance:
+            text += f' · {item.distance:.2f} км'
+        if item.peak_speed is not None:
+            text += f' · пик {fmt_num(item.peak_speed)}'
+    elif mode == MODE_CARDIO:
         value = f'{fmt_num(item.value)} км/ч' if item.value is not None else '—'
         text = f'{value} · {format_duration(item.minutes or 0)} · {item.distance or 0:.1f} км'
         if item.peak_speed is not None:
@@ -271,7 +317,7 @@ def format_progress(
 def set_progress_note(prior: list[DayStat], mode: str, weight: float | None, reps: int | None) -> str | None:
     """``🏆 …`` for a record, else the change against the previous session (strength only)."""
     scored = [item for item in prior if item.value is not None]
-    if not scored or reps is None or mode == MODE_CARDIO:
+    if not scored or reps is None or mode in (MODE_CARDIO, MODE_BIKE):
         return None
     last = scored[-1]
 
@@ -314,10 +360,18 @@ def format_exercise_summary(entry: dict) -> str:
     sets = entry.get('sets') or []
     if not sets:
         return 'нет подходов'
-    mode = exercise_mode(entry.get('type'), entry.get('weight_type'))
+    mode = exercise_mode(entry.get('type'), entry.get('weight_type'), entry.get('cardio_kind'))
     feelings = [item['feeling'] for item in sets if item.get('feeling') is not None]
 
-    if mode == MODE_CARDIO:
+    if mode == MODE_BIKE:
+        seconds = sum(item.get('time') or 0 for item in sets)
+        levels = [item['level'] for item in sets if item.get('level') is not None]
+        text = format_duration(seconds / 60)
+        if levels:
+            text += f' · сопр. {fmt_num(min(levels))}–{fmt_num(max(levels))}' if min(levels) != max(levels) else f' · сопр. {fmt_num(levels[0])}'
+        if entry.get('distance'):
+            text += f" · {entry['distance']:.2f} км"
+    elif mode == MODE_CARDIO:
         seconds = sum(item.get('time') or 0 for item in sets)
         text = f'{cardio_distance(sets):.1f} км · {format_duration(seconds / 60)}'
     else:
@@ -338,17 +392,25 @@ def format_exercise_summary(entry: dict) -> str:
     return text
 
 
-def format_set_line(item: dict, *, mode: str = MODE_WEIGHT) -> str:
+def format_set_line(item: dict, *, mode: str = MODE_WEIGHT, bar: float | None = None) -> str:
     """One set for lists: ``42.5 кг × 10, 😤3`` / ``8 повт.`` / ``3:00 @ 6 км/ч``."""
     units = unit_label(item.get('units'))
-    if mode == MODE_CARDIO or (item.get('weight') is None and item.get('time') is not None):
+    if item.get('level') is not None and item.get('time') is not None:
+        text = f"{format_clock(item.get('time') or 0)} · сопр. {fmt_num(item['level'])}"
+        rpm = _rpm_text(item)
+        if rpm:
+            text += f' · {rpm}'
+    elif mode in (MODE_CARDIO, MODE_BIKE) or (item.get('weight') is None and item.get('time') is not None):
         speed = fmt_num(item['speed']) if item.get('speed') is not None else '?'
         text = f"{format_clock(item.get('time') or 0)} @ {speed} {units or 'км/ч'}"
     elif mode == MODE_BODYWEIGHT:
         text = f"{item.get('repetitions', '—')} повт."
     else:
         reps = item.get('repetitions')
-        text = f"{fmt_num(item['weight'])} {units or 'кг'} × {reps if reps is not None else '—'}"
+        if bar:
+            text = f"{format_total(item['weight'], bar)} × {reps if reps is not None else '—'}"
+        else:
+            text = f"{fmt_num(item['weight'])} {units or 'кг'} × {reps if reps is not None else '—'}"
         if mode == MODE_ASSISTED:
             text = f'помощь {text}'
     if item.get('feeling') is not None:
@@ -370,8 +432,10 @@ def summarize_session(log: list[dict]) -> dict:
         if not entry['sets']:
             continue
         exercises += 1
-        mode = exercise_mode(entry.get('type'), entry.get('weight_type'))
-        if mode == MODE_CARDIO:
+        mode = exercise_mode(entry.get('type'), entry.get('weight_type'), entry.get('cardio_kind'))
+        if mode == MODE_BIKE:
+            distance += entry.get('distance') or 0
+        elif mode == MODE_CARDIO:
             distance += cardio_distance(entry['sets'])
         for item in entry['sets']:
             sets += 1

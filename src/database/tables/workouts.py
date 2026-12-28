@@ -3,7 +3,8 @@ from .table import Table
 from ..models import SetRow
 
 SET_COLUMNS = (
-    'id, schedule_id, feeling, position, weight, repetitions, time, speed, units, created_at'
+    'id, schedule_id, feeling, position, weight, repetitions, time, speed, units, created_at, '
+    'level, rpm_min, rpm_max'
 )
 
 # Feeling scale: 1 — тяжело, 3 — в самый раз, 5 — легко
@@ -27,15 +28,24 @@ class SetRecord:
         units: str = None,
         feeling: int = None,
         created_at: str = None,
+        level: float = None,
+        rpm_min: int = None,
+        rpm_max: int = None,
     ) -> None:
         if weight is not None and repetitions is not None:
             is_strength = True
-        elif time is not None and speed is not None:
+        elif time is not None and (speed is not None or level is not None):
             is_strength = False
         else:
             raise ValueError(
-                'Either weight and repetitions or time and speed must be provided.'
+                'Either weight and repetitions, time and speed, or time and resistance must be provided.'
             )
+        if level is not None and level <= 0:
+            raise ValueError('Resistance must be > 0')
+        if rpm_min is not None and rpm_min <= 0:
+            raise ValueError('Cadence must be > 0')
+        if rpm_min is not None and rpm_max is not None and rpm_max < rpm_min:
+            raise ValueError('Cadence range is reversed')
 
         if feeling is not None and not FEELING_MIN <= feeling <= FEELING_MAX:
             raise ValueError(f"Feeling rating must be from {FEELING_MIN} to {FEELING_MAX}")
@@ -43,7 +53,7 @@ class SetRecord:
         if units is not None:
             if is_strength and units not in ('kg', 'lbs'):
                 raise ValueError("Units must be 'kg' or 'lbs' for strength sets")
-            if not is_strength and units not in ('kph', 'mph'):
+            if not is_strength and speed is not None and units not in ('kph', 'mph'):
                 raise ValueError("Units must be 'kph' or 'mph' for cardio intervals")
 
         if position < 0:
@@ -52,9 +62,18 @@ class SetRecord:
         if is_strength:
             time = None
             speed = None
+            level = None
+            rpm_min = None
+            rpm_max = None
         else:
             weight = None
             repetitions = None
+            if speed is not None:
+                level = None
+                rpm_min = None
+                rpm_max = None
+            if rpm_min is not None and rpm_max is None:
+                rpm_max = rpm_min
 
         self.schedule_id = schedule_id
         self.position = position
@@ -65,6 +84,9 @@ class SetRecord:
         self.units = units
         self.feeling = feeling
         self.created_at = created_at
+        self.level = level
+        self.rpm_min = rpm_min
+        self.rpm_max = rpm_max
 
     def __str__(self) -> str:
         return (
@@ -89,9 +111,11 @@ class WorkoutsTable(Table):
     def __init__(self, cursor: sqlite3.Cursor) -> None:
         super().__init__('Workouts', cursor)
 
-    def create(self) -> None:
-        self._cursor.execute("""--sql
-            CREATE TABLE IF NOT EXISTS Workouts (
+    @staticmethod
+    def create_sql(table_name: str = 'Workouts', if_not_exists: bool = True) -> str:
+        guard = 'IF NOT EXISTS ' if if_not_exists else ''
+        return f"""--sql
+            CREATE TABLE {guard}{table_name} (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 schedule_id INTEGER NOT NULL,
                 feeling INTEGER CHECK(feeling BETWEEN 1 AND 5),
@@ -102,21 +126,28 @@ class WorkoutsTable(Table):
                 speed REAL CHECK(speed > 0),
                 units TEXT CHECK(units IN ('kg', 'lbs', 'kph', 'mph') OR units IS NULL),
                 created_at TEXT,
+                level REAL CHECK(level IS NULL OR level > 0),
+                rpm_min INTEGER CHECK(rpm_min IS NULL OR rpm_min > 0),
+                rpm_max INTEGER CHECK(rpm_max IS NULL OR rpm_max > 0),
                 CHECK(
                     (weight IS NOT NULL AND repetitions IS NOT NULL)
                     OR
-                    (time IS NOT NULL AND speed IS NOT NULL)
+                    (time IS NOT NULL AND (speed IS NOT NULL OR level IS NOT NULL))
                 ),
                 UNIQUE(schedule_id, position),
                 FOREIGN KEY (schedule_id) REFERENCES Schedule(id)
             );
-        """)
+        """
+
+    def create(self) -> None:
+        self._cursor.execute(self.create_sql())
 
     def add_set(self, set_record: SetRecord) -> int:
         self._cursor.execute("""--sql
             INSERT INTO Workouts
-            (schedule_id, feeling, position, weight, repetitions, time, speed, units, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+            (schedule_id, feeling, position, weight, repetitions, time, speed, units, created_at,
+             level, rpm_min, rpm_max)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
         """, (
             set_record.schedule_id,
             set_record.feeling,
@@ -127,6 +158,9 @@ class WorkoutsTable(Table):
             set_record.speed,
             set_record.units,
             set_record.created_at,
+            set_record.level,
+            set_record.rpm_min,
+            set_record.rpm_max,
         ))
         return self._cursor.lastrowid
 
@@ -186,12 +220,16 @@ class WorkoutsTable(Table):
         speed: float = None,
         units: str = None,
         feeling: int = None,
+        level: float = None,
+        rpm_min: int = None,
+        rpm_max: int = None,
     ) -> None:
         self._cursor.execute("""--sql
             UPDATE Workouts
-            SET weight = ?, repetitions = ?, time = ?, speed = ?, units = ?, feeling = ?
+            SET weight = ?, repetitions = ?, time = ?, speed = ?, units = ?, feeling = ?,
+                level = ?, rpm_min = ?, rpm_max = ?
             WHERE id = ?;
-        """, (weight, repetitions, time, speed, units, feeling, set_id))
+        """, (weight, repetitions, time, speed, units, feeling, level, rpm_min, rpm_max, set_id))
 
     def delete_set(self, set_id: int) -> None:
         self._cursor.execute("DELETE FROM Workouts WHERE id = ?;", (set_id,))

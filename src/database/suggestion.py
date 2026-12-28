@@ -169,4 +169,7 @@ def _as_suggestion(source: dict) -> dict:
         'speed': source.get('speed'),
         'units': source.get('units'),
         'feeling': source.get('feeling'),
+        'level': source.get('level'),
+        'rpm_min': source.get('rpm_min'),
+        'rpm_max': source.get('rpm_max'),
     }

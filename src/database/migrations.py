@@ -6,7 +6,6 @@ import sqlite3
 
 from catalog import CARDIO_GROUP, LEGACY_GROUPS
 
-DATA_VERSION = 3
 
 # Real exercise names confirmed by the user (old name -> fixes). A fix is skipped when the
 # old name is gone or the new name is already taken, so reruns and fresh databases are no-ops.
@@ -36,7 +35,7 @@ def rebuild_exercises(connection: sqlite3.Connection, create_sql: str) -> None:
     copied = [
         column for column in (
             'id', 'name', 'alias', 'target_muscle_group', 'type', 'weight_type',
-            'machine_settings', 'weight_step', 'archived',
+            'machine_settings', 'weight_step', 'archived', 'bar_weight', 'cardio_kind',
         ) if column in old_columns
     ]
     column_list = ', '.join(copied)
@@ -71,6 +70,52 @@ def _all_weights_zero(connection: sqlite3.Connection, exercise_id: int) -> bool:
     return row[1] == 0
 
 
+DATA_VERSION = 4
+
+BAR_CURL = 'Standing Barbell Curl'
+BAR_WEIGHT = 7.5
+BAR_PLATE_STEP = 1.25
+BIKE_OLD_NAME = 'Велотренажер'
+BIKE_NAME = 'Stationary Bike'
+
+
+def needs_workouts_rebuild(connection: sqlite3.Connection) -> bool:
+    """Bike stages are stored without a speed, which the old CHECK rejects."""
+    columns = [row[1] for row in connection.execute('PRAGMA table_info(Workouts);')]
+    return bool(columns) and 'level' not in columns
+
+
+def rebuild_workouts(connection: sqlite3.Connection, create_sql: str) -> None:
+    """Copy Workouts into a table whose CHECK also accepts bike stages."""
+    old_columns = [row[1] for row in connection.execute('PRAGMA table_info(Workouts);')]
+    copied = [
+        column for column in (
+            'id', 'schedule_id', 'feeling', 'position', 'weight', 'repetitions',
+            'time', 'speed', 'units', 'created_at', 'level', 'rpm_min', 'rpm_max',
+        ) if column in old_columns
+    ]
+    column_list = ', '.join(copied)
+    connection.commit()
+    connection.execute('PRAGMA foreign_keys = OFF;')
+    try:
+        connection.execute('BEGIN;')
+        connection.execute(create_sql)
+        connection.execute(
+            f'INSERT INTO Workouts_new ({column_list}) SELECT {column_list} FROM Workouts;'
+        )
+        connection.execute('DROP TABLE Workouts;')
+        connection.execute('ALTER TABLE Workouts_new RENAME TO Workouts;')
+        problems = connection.execute('PRAGMA foreign_key_check;').fetchall()
+        if problems:
+            raise sqlite3.IntegrityError(f'Foreign key check failed after rebuild: {problems[:3]}')
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.execute('PRAGMA foreign_keys = ON;')
+
+
 def migrate_data(connection: sqlite3.Connection, from_version: int = 0) -> None:
     """Bring the data to ``DATA_VERSION`` starting from the stored version."""
     if from_version < 1:
@@ -79,6 +124,47 @@ def migrate_data(connection: sqlite3.Connection, from_version: int = 0) -> None:
         _migrate_v2(connection)
     if from_version < 3:
         _migrate_v3(connection)
+    if from_version < 4:
+        _migrate_v4(connection)
+
+
+def _migrate_v4(connection: sqlite3.Connection) -> None:
+    """Bike named like the others; the curl bar is 7.5 kg, history stored one side's plates."""
+    connection.execute(
+        "UPDATE Exercises SET cardio_kind = 'treadmill' "
+        "WHERE type = 'cardio' AND cardio_kind IS NULL;"
+    )
+    taken = connection.execute(
+        'SELECT 1 FROM Exercises WHERE name = ?;', (BIKE_NAME,)
+    ).fetchone()
+    if not taken:
+        connection.execute(
+            """UPDATE Exercises
+               SET name = ?, alias = COALESCE(alias, ?), cardio_kind = 'bike',
+                   target_muscle_group = COALESCE(target_muscle_group, 'Кардио')
+               WHERE name = ?;""",
+            (BIKE_NAME, BIKE_OLD_NAME, BIKE_OLD_NAME),
+        )
+    connection.execute(
+        "UPDATE Exercises SET cardio_kind = 'bike' WHERE name = ?;", (BIKE_NAME,)
+    )
+
+    row = connection.execute(
+        'SELECT id, bar_weight FROM Exercises WHERE name = ?;', (BAR_CURL,)
+    ).fetchone()
+    if row is None or row[1] is not None:
+        return
+    exercise_id = row[0]
+    connection.execute(
+        'UPDATE Exercises SET bar_weight = ?, weight_step = ? WHERE id = ?;',
+        (BAR_WEIGHT, BAR_PLATE_STEP, exercise_id),
+    )
+    connection.execute(
+        """UPDATE Workouts SET weight = ? + 2 * weight
+           WHERE schedule_id IN (SELECT id FROM Schedule WHERE exercise_id = ?)
+             AND weight IS NOT NULL;""",
+        (BAR_WEIGHT, exercise_id),
+    )
 
 
 def _migrate_v3(connection: sqlite3.Connection) -> None:

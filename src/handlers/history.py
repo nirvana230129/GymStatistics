@@ -10,11 +10,12 @@ from telegram.ext import ContextTypes
 from dates import WEEKDAYS
 from handlers.common import HISTORY, MENU, esc, get_db, safe_answer, show
 from handlers.prompts import (
+    current_reference,
     open_measure_prompt,
     remember_exercise,
     show_main_menu,
 )
-from handlers.ui import BACK, HOME, button, format_set, grid, set_dict
+from handlers.ui import BACK, HOME, build_exercise_picker, button, format_set, grid, set_dict
 from stats import (
     format_duration,
     format_exercise_summary,
@@ -152,6 +153,28 @@ async def history_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     if data.startswith('hd:'):
         return await show_history_day(update, context, data.split(':', 1)[1])
 
+    if data.startswith('hadd:'):
+        _prefix, workout_date, exercise_id = data.split(':')
+        return await begin_history_add(update, context, workout_date, int(exercise_id))
+
+    if data.startswith('haddex:'):
+        workout_date = data.split(':', 1)[1]
+        context.user_data['history_pick'] = workout_date
+        text, markup, _ids = build_exercise_picker(
+            db.get_all_exercises(),
+            prefix='hax',
+            title='Какой тренажёр добавить в этот день?',
+            footer=[[button(BACK, f'hd:{workout_date}')]],
+        )
+        await show(update, context, text, markup)
+        return HISTORY
+
+    if data.startswith('hax:'):
+        workout_date = context.user_data.get('history_pick')
+        if not workout_date:
+            return await show_history_dates(update, context)
+        return await begin_history_add(update, context, workout_date, int(data.split(':', 1)[1]))
+
     if data.startswith('he:'):
         _prefix, workout_date, exercise_id = data.split(':')
         return await show_history_exercise(update, context, workout_date, int(exercise_id))
@@ -188,6 +211,7 @@ async def show_history_day(update, context, workout_date: str, note: str | None 
         session = db.get_session_by_date(date.fromisoformat(workout_date))
         if session is not None:
             rows.append([button('💾 Как шаблон', f'savetpl:{session.id}')])
+    rows.append([button('➕ Добавить упражнение', f'haddex:{workout_date}')])
     rows.append([button('📅 Изменить дату', f'hdate:{workout_date}')])
     rows.append([button('🗑 Удалить день…', f'hddel:{workout_date}')])
     rows.append([button(BACK, 'hist')])
@@ -217,10 +241,31 @@ async def show_history_exercise(
             button(f'✏️ Править {index}', f"hs:{item_set['id']}"),
             button(f'🗑 Удалить {index}', f"hdels:{item_set['id']}"),
         ])
+    rows.append([button('➕ Добавить подход', f'hadd:{workout_date}:{exercise_id}')])
     rows.append([button('🗑 Убрать упражнение из дня…', f'hdelx:{workout_date}:{exercise_id}')])
     rows.append([button(BACK, f'hd:{workout_date}')])
     await show(update, context, '\n'.join(lines), InlineKeyboardMarkup(rows))
     return HISTORY
+
+
+async def begin_history_add(update, context, workout_date: str, exercise_id: int) -> int:
+    """Log one more set into a past day. The open workout, if any, stays untouched."""
+    db = get_db(context)
+    session = db.get_session_by_date(date.fromisoformat(workout_date))
+    exercise = db.get_exercise_by_id(exercise_id)
+    if session is None or exercise is None:
+        return await show_history_dates(update, context)
+    context.user_data.pop('history_pick', None)
+    remember_exercise(context, exercise, None)
+    context.user_data['add_to_session'] = session.id
+    context.user_data['editing_set_id'] = None
+    context.user_data['return_to'] = f'{workout_date}|{exercise_id}'
+    context.user_data['history_target'] = (workout_date, exercise_id)
+    current_reference(db, context, exercise)
+    sets = context.user_data.get('today_sets') or []
+    if sets:
+        context.user_data['suggestion'] = {**context.user_data.get('suggestion', {}), **sets[-1]}
+    return await open_measure_prompt(update, context, exercise)
 
 
 async def begin_history_edit(update, context, set_id: int) -> int:

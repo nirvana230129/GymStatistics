@@ -287,8 +287,8 @@ def render_overview(weekly: list[tuple[date, int]], body: list[tuple[date, float
     return _png(figure)
 
 
-def render_cardio_chart(title: str, stats: list[DayStat]) -> bytes:
-    """Distance, speed (average and peak) and time (total and at peak speed)."""
+def render_cardio_chart(title: str, stats: list[DayStat], *, bike: bool = False) -> bytes:
+    """Distance, speed or resistance (average and peak) and time (total and at the peak)."""
     count = len(stats)
     figure = _figure(_width(count), 8.6)
     distance_ax, speed_ax, time_ax = figure.subplots(3, 1, sharex=True)
@@ -297,7 +297,9 @@ def render_cardio_chart(title: str, stats: list[DayStat]) -> bytes:
 
     distances = [item.distance for item in stats]
     _plot_line(distance_ax, stats, distances)
-    _pad(distance_ax, [value for value in distances if value is not None], floor=0.0)
+    known = [value for value in distances if value is not None]
+    if known:
+        _pad(distance_ax, known, floor=0.0)
     _style_axis(distance_ax, 'дистанция, км')
     distance_ax.set_title(title)
 
@@ -314,7 +316,7 @@ def render_cardio_chart(title: str, stats: list[DayStat]) -> bytes:
     speeds = [value for value in average + peak if value is not None]
     if speeds:
         _pad(speed_ax, speeds, floor=0.0)
-    _style_axis(speed_ax, 'скорость, км/ч')
+    _style_axis(speed_ax, 'сопротивление' if bike else 'скорость, км/ч')
     speed_ax.legend(loc='best', fontsize=8)
 
     total = [item.minutes for item in stats]
@@ -332,17 +334,24 @@ def render_cardio_chart(title: str, stats: list[DayStat]) -> bytes:
     return _png(figure)
 
 
-def render_cardio_profile(title: str, latest: DayStat, previous: DayStat | None) -> bytes:
-    """Speed over time inside one workout: the latest against the previous one."""
+def render_cardio_profile(
+    title: str, latest: DayStat, previous: DayStat | None, *, bike: bool = False
+) -> bytes:
+    """Speed (or resistance) over time inside one workout: the latest against the previous one."""
     figure = _figure(8.4, 4.6)
     ax = figure.subplots(1, 1)
 
     def draw(item: DayStat, *, color: str, linestyle: str, width: float, fill: bool, label: str):
-        stages = [point for point in item.points if point.time and point.speed]
+        if bike:
+            stages = [point for point in item.points if point.time and point.level]
+            metric = lambda point: point.level
+        else:
+            stages = [point for point in item.points if point.time and point.speed]
+            metric = lambda point: point.speed
         edges = [0.0]
         for point in stages:
             edges.append(edges[-1] + point.time / 60)
-        speeds = [point.speed for point in stages]
+        speeds = [metric(point) for point in stages]
         if not speeds:
             return []
         ax.step(edges, [*speeds, speeds[-1]], where='post', color=color, linestyle=linestyle,
@@ -362,7 +371,7 @@ def render_cardio_profile(title: str, latest: DayStat, previous: DayStat | None)
 
     ax.set_title(title)
     ax.set_xlabel('минуты тренировки')
-    ax.set_ylabel('скорость, км/ч')
+    ax.set_ylabel('сопротивление' if bike else 'скорость, км/ч')
     ax.set_ylim(bottom=0)
     ax.set_xlim(left=0)
     ax.grid(True, alpha=0.3)

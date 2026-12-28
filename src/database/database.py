@@ -27,6 +27,13 @@ def _now() -> str:
     return datetime.now().isoformat(sep=' ', timespec='seconds')
 
 
+def _total_step(exercise: Exercise) -> float | None:
+    """A barbell's step is per side; the stored weight is the whole bar, so the step doubles."""
+    if exercise.weight_step is None:
+        return None
+    return exercise.weight_step * 2 if exercise.bar_weight else exercise.weight_step
+
+
 class Database:
     """
     SQLite wrapper for exercises, sessions, schedule and sets.
@@ -80,15 +87,20 @@ class Database:
         self.commit()
         self._migrate()
 
+    def _has_column(self, table: str, column: str) -> bool:
+        rows = self._connection.execute(f'PRAGMA table_info({table});').fetchall()
+        return any(row[1] == column for row in rows)
+
     def _user_version(self) -> int:
         return self._connection.execute('PRAGMA user_version;').fetchone()[0]
 
     def _migrate(self) -> None:
         rebuild = migrations.needs_exercises_rebuild(self._connection)
+        workouts_rebuild = migrations.needs_workouts_rebuild(self._connection)
         stored_version = self._user_version()
         data = stored_version < migrations.DATA_VERSION
         has_data = self._connection.execute('SELECT COUNT(*) FROM Exercises;').fetchone()[0] > 0
-        if (rebuild or data) and has_data and self.db_file != ':memory:':
+        if (rebuild or workouts_rebuild or data) and has_data and self.db_file != ':memory:':
             # A safety copy before the first structural change of an existing database.
             backup = Path(f'{self.db_file}.bak_premigration')
             if not backup.exists():
@@ -98,10 +110,22 @@ class Database:
             migrations.rebuild_exercises(
                 self._connection, ExercisesTable.create_sql('Exercises_new', if_not_exists=False)
             )
+        if workouts_rebuild:
+            migrations.rebuild_workouts(
+                self._connection, WorkoutsTable.create_sql('Workouts_new', if_not_exists=False)
+            )
         if not self._exercises_table.has_column('archived'):
             self._connection.execute(
                 'ALTER TABLE Exercises ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;'
             )
+        # Additive columns: nullable, so old rows stay valid and a fresh table already has them.
+        for table, column, decl in (
+            ('Exercises', 'bar_weight', 'REAL'),
+            ('Exercises', 'cardio_kind', 'TEXT'),
+            ('Schedule', 'distance', 'REAL'),
+        ):
+            if not self._has_column(table, column):
+                self._connection.execute(f'ALTER TABLE {table} ADD COLUMN {column} {decl};')
         if data:
             migrations.migrate_data(self._connection, stored_version)
             self._connection.execute(f'PRAGMA user_version = {migrations.DATA_VERSION};')
@@ -133,6 +157,7 @@ class Database:
         weight_type: str = NORMAL,
         machine_settings: str = None,
         weight_step: float = None,
+        cardio_kind: str = None,
     ) -> None:
         self._exercises_table.add_exercise(
             exercise_name,
@@ -142,6 +167,7 @@ class Database:
             weight_type,
             machine_settings,
             weight_step,
+            cardio_kind=cardio_kind,
         )
         self.commit()
 
@@ -584,6 +610,9 @@ class Database:
         workout_date: date = None,
         order_number: int = None,
         created_at: str = None,
+        level: float = None,
+        rpm_min: int = None,
+        rpm_max: int = None,
     ) -> int:
         if session_id is None:
             session = self.open_session(workout_date)
@@ -600,7 +629,7 @@ class Database:
         )
         schedule_id = schedule[0]
 
-        if units is None:
+        if units is None and level is None:
             units = 'kph' if exercise.type == CARDIO else 'kg'
 
         set_record = SetRecord(
@@ -613,6 +642,9 @@ class Database:
             units=units,
             feeling=feeling,
             created_at=created_at,
+            level=level,
+            rpm_min=rpm_min,
+            rpm_max=rpm_max,
         )
         set_id = self._workouts_table.add_set(set_record)
         self.commit()
@@ -630,6 +662,9 @@ class Database:
         speed: float = None,
         units: str = None,
         feeling: int = None,
+        level: float = None,
+        rpm_min: int = None,
+        rpm_max: int = None,
     ) -> None:
         row = self._workouts_table.get_set(set_id)
         if row is None:
@@ -642,6 +677,9 @@ class Database:
             speed=speed,
             units=units if units is not None else row.units,
             feeling=feeling,
+            level=level,
+            rpm_min=rpm_min,
+            rpm_max=rpm_max if rpm_max is not None else rpm_min,
         )
         self.commit()
 
@@ -716,7 +754,7 @@ class Database:
         return suggest_next(
             previous_sets=previous,
             weight_type=exercise.weight_type,
-            weight_step=exercise.weight_step,
+            weight_step=_total_step(exercise),
             stage_index=stage_index,
         )
 
@@ -755,8 +793,9 @@ class Database:
         """
         self._cursor.execute("""--sql
             SELECT E.id, E.name, E.alias, S.order_number, E.type, E.weight_type,
+                   E.cardio_kind, E.bar_weight, S.distance,
                    W.id, W.position, W.weight, W.repetitions, W.time, W.speed, W.units,
-                   W.feeling, W.created_at
+                   W.feeling, W.created_at, W.level, W.rpm_min, W.rpm_max
             FROM Sessions Sess
             JOIN Schedule S ON Sess.id = S.session_id
             JOIN Exercises E ON S.exercise_id = E.id
@@ -773,19 +812,25 @@ class Database:
                 'order': row[3],
                 'type': row[4],
                 'weight_type': row[5],
+                'cardio_kind': row[6],
+                'bar_weight': row[7],
+                'distance': row[8],
                 'sets': [],
             })
-            if row[6] is not None:
+            if row[9] is not None:
                 entry['sets'].append({
-                    'id': row[6],
-                    'position': row[7],
-                    'weight': row[8],
-                    'repetitions': row[9],
-                    'time': row[10],
-                    'speed': row[11],
-                    'units': row[12],
-                    'feeling': row[13],
-                    'created_at': row[14],
+                    'id': row[9],
+                    'position': row[10],
+                    'weight': row[11],
+                    'repetitions': row[12],
+                    'time': row[13],
+                    'speed': row[14],
+                    'units': row[15],
+                    'feeling': row[16],
+                    'created_at': row[17],
+                    'level': row[18],
+                    'rpm_min': row[19],
+                    'rpm_max': row[20],
                 })
         return list(grouped.values())
 
@@ -793,7 +838,8 @@ class Database:
         """All sets of one exercise grouped by day: [(iso_date, [sets])] oldest first."""
         self._cursor.execute("""--sql
             SELECT Sess.date, W.id, W.schedule_id, W.feeling, W.position, W.weight,
-                   W.repetitions, W.time, W.speed, W.units, W.created_at
+                   W.repetitions, W.time, W.speed, W.units, W.created_at,
+                   W.level, W.rpm_min, W.rpm_max
             FROM Workouts W
             JOIN Schedule S ON W.schedule_id = S.id
             JOIN Sessions Sess ON S.session_id = Sess.id
@@ -804,3 +850,27 @@ class Database:
         for row in self._cursor.fetchall():
             days.setdefault(row[0], []).append(SetRow._make(row[1:]))
         return list(days.items())
+
+    def schedule_distance(self, session_id: int, exercise_id: int) -> float | None:
+        self._cursor.execute(
+            'SELECT distance FROM Schedule WHERE session_id = ? AND exercise_id = ?;',
+            (session_id, exercise_id),
+        )
+        row = self._cursor.fetchone()
+        return row[0] if row else None
+
+    def set_schedule_distance(self, session_id: int, exercise_id: int, distance: float | None) -> None:
+        self._cursor.execute(
+            'UPDATE Schedule SET distance = ? WHERE session_id = ? AND exercise_id = ?;',
+            (distance, session_id, exercise_id),
+        )
+        self.commit()
+
+    def exercise_distances(self, exercise_id: int) -> dict[str, float]:
+        """Entered distance (km) of each day this exercise was done."""
+        self._cursor.execute("""--sql
+            SELECT Sess.date, S.distance
+            FROM Schedule S JOIN Sessions Sess ON Sess.id = S.session_id
+            WHERE S.exercise_id = ? AND S.distance IS NOT NULL;
+        """, (exercise_id,))
+        return {row[0]: row[1] for row in self._cursor.fetchall()}

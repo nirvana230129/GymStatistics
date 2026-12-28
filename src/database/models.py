@@ -17,6 +17,8 @@ class Exercise(NamedTuple):
     machine_settings: str | None
     weight_step: float | None
     archived: int = 0
+    bar_weight: float | None = None  # fixed bar: the logged weight is bar + 2 x plates per side
+    cardio_kind: str | None = None  # 'treadmill' (speed) or 'bike' (resistance and rpm)
 
     @property
     def label(self) -> str:
@@ -49,3 +51,6 @@ class SetRow(NamedTuple):
     speed: float | None
     units: str | None
     created_at: str | None = None
+    level: float | None = None  # bike: resistance level
+    rpm_min: int | None = None
+    rpm_max: int | None = None

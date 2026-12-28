@@ -44,7 +44,9 @@ SRC_DIR = Path(__file__).resolve().parent.parent
     TEMPLATE_PICK,
     TEMPLATES,
     TEMPLATE_INPUT,
-) = range(23)  # new states are only ever appended: the saved wizard state is stored by number
+    SET_RPM,
+    SET_DISTANCE,
+) = range(25)  # new states are only ever appended: the saved wizard state is stored by number
 
 
 def esc(value) -> str:
@@ -57,7 +59,7 @@ def clear_transient(context) -> None:
     for key in (
         'new_exercise', 'setting_name', 'setting_index', 'settings_origin', 'machine_edit',
         'date_mode', 'date_move_session', 'date_pending', 'return_to', 'new_origin', 'bw_origin',
-        'tpl_input', 'tpl_edit',
+        'tpl_input', 'tpl_edit', 'add_to_session', 'history_pick', 'distance_target',
     ):
         data.pop(key, None)
     data['editing_set_id'] = None
@@ -145,6 +147,23 @@ async def _send_prompt(update: Update, context: ContextTypes.DEFAULT_TYPE, text:
         context.user_data['prompt'] = (sent.chat_id, sent.message_id)
 
 
+async def _retire_prompt(context, stored) -> None:
+    """Drop the old wizard message, or at least its buttons when Telegram refuses (older than 48 h)."""
+    if not stored:
+        return
+    try:
+        await context.bot.delete_message(chat_id=stored[0], message_id=stored[1])
+        return
+    except (BadRequest, NetworkError, TimedOut):
+        pass
+    try:
+        await context.bot.edit_message_reply_markup(
+            chat_id=stored[0], message_id=stored[1], reply_markup=None
+        )
+    except (BadRequest, NetworkError, TimedOut):
+        pass
+
+
 async def show(
     update: Update,
     context: ContextTypes.DEFAULT_TYPE,
@@ -152,15 +171,24 @@ async def show(
     markup=None,
     *,
     fresh: bool = False,
+    replace: bool = False,
 ) -> None:
     """
     Edit the current wizard message and drop the user's number so the chat stays put.
 
     ``fresh=True`` sends a new message instead (used after a photo so the controls
     end up below it); the previous prompt loses its keyboard.
+    ``replace=True`` is for /start: a new message at the bottom of the chat, and the
+    old prompt is deleted so it does not stay buried under newer messages.
     """
     await _drop_user_message(update)
     stored = context.user_data.get('prompt')
+
+    if replace:
+        await _retire_prompt(context, stored)
+        context.user_data.pop('prompt', None)
+        await _send_prompt(update, context, text, markup)
+        return
 
     if fresh:
         old = stored
@@ -223,6 +251,9 @@ async def auth_gate(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     """Runs before every handler: strangers never reach the bot logic."""
     user = update.effective_user
     if user is not None and user.id in allowed_user_ids():
+        from rest_timer import cancel_for
+        chat = update.effective_chat
+        cancel_for(context, chat.id if chat is not None else user.id)
         return
     if update.callback_query is not None:
         await safe_answer(update.callback_query, 'Доступ запрещён.', show_alert=True)

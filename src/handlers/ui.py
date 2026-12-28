@@ -25,8 +25,10 @@ from database.models import Exercise
 from duration import format_clock
 from handlers.common import esc
 from machine_settings import format_settings
+from plates import bar_of, plate_step, to_plate
 from stats import (
     MODE_BODYWEIGHT,
+    MODE_BIKE,
     MODE_CARDIO,
     MODE_WEIGHT,
     exercise_mode,
@@ -56,7 +58,7 @@ def set_dict(row) -> dict:
 def mode_of(exercise: Exercise | None) -> str:
     if exercise is None:
         return MODE_WEIGHT
-    return exercise_mode(exercise.type, exercise.weight_type)
+    return exercise_mode(exercise.type, exercise.weight_type, getattr(exercise, 'cardio_kind', None))
 
 
 # --- words: a cardio set is a "stage" ---
@@ -95,8 +97,12 @@ CARDIO_TERMS = Terms(
 )
 
 
+def is_cardio_mode(mode: str) -> bool:
+    return mode in (MODE_CARDIO, MODE_BIKE)
+
+
 def terms_for(exercise: Exercise | None) -> Terms:
-    return CARDIO_TERMS if mode_of(exercise) == MODE_CARDIO else STRENGTH_TERMS
+    return CARDIO_TERMS if is_cardio_mode(mode_of(exercise)) else STRENGTH_TERMS
 
 
 # --- sets as text ---
@@ -106,14 +112,17 @@ def format_set(row_or_dict, exercise: Exercise | None = None) -> str:
     mode = mode_of(exercise)
     if exercise is None and data.get('weight') is None and data.get('time') is not None:
         mode = MODE_CARDIO
-    return format_set_line(data, mode=mode)
+    bar = getattr(exercise, 'bar_weight', None) if exercise is not None else None
+    return format_set_line(data, mode=mode, bar=bar)
 
 
 def compact_set(row_or_dict, exercise: Exercise | None) -> str:
     """Shortest form for lists of several sets: ``40×10``, ``8``, ``3:00@6``."""
     data = set_dict(row_or_dict)
     mode = mode_of(exercise)
-    if mode == MODE_CARDIO or (data.get('weight') is None and data.get('time') is not None):
+    if data.get('level') is not None:
+        return f"{format_clock(data.get('time') or 0)}@{fmt_num(data['level'])}"
+    if mode in (MODE_CARDIO, MODE_BIKE) or (data.get('weight') is None and data.get('time') is not None):
         speed = fmt_num(data['speed']) if data.get('speed') is not None else '?'
         return f"{format_clock(data.get('time') or 0)}@{speed}"
     if mode == MODE_BODYWEIGHT:
@@ -246,18 +255,39 @@ def build_workout_picker(
     return text, InlineKeyboardMarkup(rows)
 
 
-def after_set_keyboard(exercise: Exercise | None = None) -> InlineKeyboardMarkup:
+def after_set_keyboard(
+    exercise: Exercise | None = None, *, rest_label: str | None = None
+) -> InlineKeyboardMarkup:
     terms = terms_for(exercise)
-    return InlineKeyboardMarkup([
+    rows = [
         [button(terms.another, 'another_set'), button('🔁 Такой же', 'same')],
         [button('✏️ Исправить', 'fix_last'), button(terms.delete_last, 'dellast')],
-        [button('📋 Другой тренажёр', 'next_exercise')],
-        [
-            button('⚙️ Настройки', 'settings'),
-            button('📈 Прогресс', 'progress_here'),
-            button(FINISH, 'finish'),
-        ],
+    ]
+    if mode_of(exercise) == MODE_BIKE:
+        rows.append([button('📏 Дистанция', 'bikedist')])
+    elif not is_cardio_mode(mode_of(exercise)) and rest_label:
+        rows.append([button(rest_label, 'rest:cycle'), button('🔕 Выкл', 'rest:off')])
+    rows.append([button('📋 Другой тренажёр', 'next_exercise')])
+    rows.append([
+        button('⚙️ Настройки', 'settings'),
+        button('📈 Прогресс', 'progress_here'),
+        button(FINISH, 'finish'),
     ])
+    return InlineKeyboardMarkup(rows)
+
+
+def rpm_markup(reference: dict, *, editing: bool = False) -> InlineKeyboardMarkup:
+    """Bike cadence: the planned range, nearby presets, or type ``60-65``."""
+    rows: list[list[InlineKeyboardButton]] = []
+    low, high = reference.get('rpm_min'), reference.get('rpm_max')
+    if low is not None:
+        label = str(low) if not high or high == low else f'{low}-{high}'
+        rows.append([button(plan_label(f'{label} об/мин', editing=editing), f'rpm:{label}')])
+    presets = ['50-60', '60-65', '65-70', '70-75', '75-80']
+    rows.append([button(item, f'rpm:{item}') for item in presets[:3]])
+    rows.append([button(item, f'rpm:{item}') for item in presets[3:]])
+    rows.append([button(BACK, 'back_reps')])
+    return InlineKeyboardMarkup(rows)
 
 
 def feeling_keyboard(legend_on: bool = False) -> InlineKeyboardMarkup:
@@ -277,21 +307,29 @@ def plan_label(value_text: str, *, editing: bool = False) -> str:
 def weight_markup(exercise: Exercise, reference: dict, *, editing: bool = False) -> InlineKeyboardMarkup:
     """First prompt: weight (strength) or stage time (cardio)."""
     rows: list[list[InlineKeyboardButton]] = []
-    if mode_of(exercise) == MODE_CARDIO:
-        planned_time, planned_speed = reference.get('time'), reference.get('speed')
-        if planned_time is not None and planned_speed is not None and not editing:
-            rows.append([button(
-                f'⚡ {format_clock(planned_time)} @ {fmt_num(planned_speed)} — как в прошлый раз',
-                'plan',
-            )])
+    mode = mode_of(exercise)
+    if is_cardio_mode(mode):
+        planned_time = reference.get('time')
+        planned_second = reference.get('level') if mode == MODE_BIKE else reference.get('speed')
+        if planned_time is not None and planned_second is not None and not editing:
+            shown = (
+                f'{format_clock(planned_time)} · сопр. {fmt_num(planned_second)}'
+                if mode == MODE_BIKE
+                else f'{format_clock(planned_time)} @ {fmt_num(planned_second)}'
+            )
+            rows.append([button(f'⚡ {shown} — как в прошлый раз', 'plan')])
         if planned_time is not None:
             rows.append([button(plan_label(format_clock(planned_time), editing=editing), f't:{planned_time}')])
         rows.extend(option_rows(time_options(planned_time), 't', fmt=lambda v: format_clock(float(v))))
     else:
         planned = reference.get('weight')
+        bar = bar_of(exercise)
+        if planned is not None and bar:
+            planned = to_plate(planned, bar)
         if planned is not None:
             rows.append([button(plan_label(fmt_num(planned), editing=editing), f'w:{fmt_num(planned)}')])
-            rows.extend(option_rows(weight_options(planned, exercise.weight_step), 'w'))
+            step = plate_step(exercise) if bar else exercise.weight_step
+            rows.extend(option_rows(weight_options(planned, step), 'w'))
     rows.append([button('⚙️ Настройки', 'settings'), button(BACK, 'back_after')])
     return InlineKeyboardMarkup(rows)
 
@@ -299,7 +337,15 @@ def weight_markup(exercise: Exercise, reference: dict, *, editing: bool = False)
 def reps_markup(exercise: Exercise, reference: dict, *, editing: bool = False) -> InlineKeyboardMarkup:
     """Second prompt: reps (strength) or speed (cardio)."""
     rows: list[list[InlineKeyboardButton]] = []
-    if mode_of(exercise) == MODE_CARDIO:
+    mode = mode_of(exercise)
+    if mode == MODE_BIKE:
+        planned = reference.get('level')
+        if planned is not None:
+            rows.append([button(plan_label(f'сопр. {fmt_num(planned)}', editing=editing), f's:{fmt_num(planned)}')])
+        center = 4 if planned is None else planned
+        rows.extend(option_rows(speed_options(center, include_center=planned is None), 's'))
+        back = 'back_weight'
+    elif mode == MODE_CARDIO:
         planned = reference.get('speed')
         if planned is not None:
             rows.append([button(plan_label(f'{fmt_num(planned)} км/ч', editing=editing), f's:{fmt_num(planned)}')])

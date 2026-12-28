@@ -15,8 +15,10 @@ from database.suggestion import adapt_in_session
 from duration import format_clock
 from handlers.common import (
     CHOOSE_EXERCISE,
+    SET_DISTANCE,
     SET_FEELING,
     SET_REPS,
+    SET_RPM,
     SET_WEIGHT,
     esc,
     get_db,
@@ -31,10 +33,13 @@ from handlers.ui import (
     main_keyboard,
     mode_of,
     reps_markup,
+    rpm_markup,
     set_dict,
     weight_markup,
 )
-from stats import MODE_ASSISTED, MODE_BODYWEIGHT, MODE_CARDIO, format_rest
+from handlers.ui import is_cardio_mode
+from plates import bar_of, to_plate
+from stats import MODE_ASSISTED, MODE_BODYWEIGHT, MODE_BIKE, MODE_CARDIO, format_rest
 
 REST_NOTE_MAX_SECONDS = 30 * 60
 
@@ -64,10 +69,15 @@ def current_exercise(context) -> Exercise | None:
     return get_db(context).get_exercise_by_id(exercise_id)
 
 
+def logging_session_id(context) -> int | None:
+    """The workout being written: a past day opened from history, else the active one."""
+    return context.user_data.get('add_to_session') or context.user_data.get('session_id')
+
+
 def current_reference(db: Database, context, exercise: Exercise, weight_override=None) -> dict:
     """Compute the suggested next set and cache today's/previous sets for the card."""
-    session_id = context.user_data.get('session_id')
-    cardio = mode_of(exercise) == MODE_CARDIO
+    session_id = logging_session_id(context)
+    cardio = is_cardio_mode(mode_of(exercise))
     current_rows = db.get_sets_for_exercise(exercise.name, session_id=session_id)
     current_last = set_dict(current_rows[-1]) if current_rows else None
     stage = len(current_rows)
@@ -86,7 +96,10 @@ def current_reference(db: Database, context, exercise: Exercise, weight_override
         if current_last is None:
             reason = suggestion.get('reason')
         else:
-            adapted = adapt_in_session(current_last, exercise.weight_type, exercise.weight_step)
+            step = exercise.weight_step
+            if bar_of(exercise) and step:
+                step = step * 2
+            adapted = adapt_in_session(current_last, exercise.weight_type, step)
             if adapted:
                 moved, reason = adapted
                 key = 'repetitions' if mode_of(exercise) == MODE_BODYWEIGHT else 'weight'
@@ -102,7 +115,12 @@ def current_reference(db: Database, context, exercise: Exercise, weight_override
 # --- screens ---
 
 async def show_main_menu(
-    update: Update, context: ContextTypes.DEFAULT_TYPE, note: str | None = None, *, fresh: bool = False
+    update: Update,
+    context: ContextTypes.DEFAULT_TYPE,
+    note: str | None = None,
+    *,
+    fresh: bool = False,
+    replace: bool = False,
 ) -> None:
     db = get_db(context)
     open_session = db.get_open_session()
@@ -123,7 +141,7 @@ async def show_main_menu(
     text = '\n'.join(lines)
     if note:
         text = f'{note}\n\n{text}'
-    await show(update, context, text, main_keyboard(open_session is not None), fresh=fresh)
+    await show(update, context, text, main_keyboard(open_session is not None), fresh=fresh, replace=replace)
 
 
 async def show_exercise_picker(
@@ -188,6 +206,8 @@ async def recover(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
 def _rest_note(db: Database, context) -> str | None:
     if context.user_data.get('editing_set_id'):
         return None
+    if context.user_data.get('add_to_session'):
+        return None
     session_id = context.user_data.get('session_id')
     if session_id is None:
         return None
@@ -223,15 +243,17 @@ async def open_measure_prompt(update, context, exercise: Exercise, note: str | N
         draft(context)['weight'] = 0.0
         return await open_reps_prompt(update, context, exercise, note)
 
-    if mode == MODE_CARDIO:
+    if is_cardio_mode(mode):
         number = len(context.user_data.get('today_sets') or []) + (0 if editing else 1)
         title = 'Время этапа' if editing else f'Этап {number} · время'
         ask = f'<b>{title}</b>\n<i>3 — минуты · 1:30 — м:сс · 45с — секунды</i>'
     elif mode == MODE_ASSISTED:
         ask = '<b>Помощь (противовес), кг</b>'
+    elif bar_of(exercise):
+        ask = f'<b>Блин на сторону, кг</b>\n<i>Гриф {fmt_num(bar_of(exercise))} кг, в журнал пойдёт весь вес.</i>'
     else:
         ask = '<b>Вес, кг</b>'
-    if mode != MODE_CARDIO and not editing:
+    if not is_cardio_mode(mode) and not editing:
         ask += _reason(reference)
     ask = _warn(note) + ask
 
@@ -251,7 +273,12 @@ async def open_reps_prompt(update, context, exercise: Exercise, note: str | None
     mode = mode_of(exercise)
     values = draft(context)
 
-    if mode == MODE_CARDIO:
+    if mode == MODE_BIKE:
+        chosen = values.get('time', reference.get('time'))
+        ask = '<b>Сопротивление</b>'
+        if chosen is not None:
+            ask = f'<b>{esc(format_clock(chosen))}</b>\n{ask}'
+    elif mode == MODE_CARDIO:
         chosen = values.get('time', reference.get('time'))
         ask = '<b>Скорость, км/ч</b>'
         if chosen is not None:
@@ -262,7 +289,9 @@ async def open_reps_prompt(update, context, exercise: Exercise, note: str | None
         chosen = values.get('weight', reference.get('weight'))
         ask = '<b>Повторения</b>'
         if chosen is not None:
-            ask = f'<b>{esc(fmt_num(chosen))} кг</b>\n{ask}'
+            shown = to_plate(chosen, bar_of(exercise)) if bar_of(exercise) else chosen
+            label = 'блин' if bar_of(exercise) else 'кг'
+            ask = f'<b>{esc(fmt_num(shown))} {label}</b>\n{ask}'
     ask = _warn(note) + ask
     await show(
         update, context, exercise_card(context, exercise, ask),
@@ -271,13 +300,55 @@ async def open_reps_prompt(update, context, exercise: Exercise, note: str | None
     return SET_REPS
 
 
+async def open_rpm_prompt(update, context, exercise: Exercise, note: str | None = None) -> int:
+    reference = context.user_data.get('suggestion') or {}
+    values = draft(context)
+    level = values.get('level', reference.get('level'))
+    ask = '<b>Обороты в минуту</b>\n<i>62 или 60-65</i>'
+    if level is not None:
+        ask = f'<b>сопр. {esc(fmt_num(level))}</b>\n{ask}'
+    ask = _warn(note) + ask
+    editing = bool(context.user_data.get('editing_set_id'))
+    shown = dict(reference)
+    if values.get('rpm_min') is not None:
+        shown['rpm_min'] = values.get('rpm_min')
+        shown['rpm_max'] = values.get('rpm_max')
+    await show(update, context, exercise_card(context, exercise, ask), rpm_markup(shown, editing=editing))
+    return SET_RPM
+
+
+async def open_distance_prompt(update, context, exercise: Exercise, note: str | None = None) -> int:
+    db = get_db(context)
+    session_id = logging_session_id(context)
+    current = db.schedule_distance(session_id, exercise.id) if session_id else None
+    ask = '<b>Дистанция, км</b>\n<i>Как на тренажёре, например 4.67. Можно пропустить.</i>'
+    if current:
+        ask += f'\nСейчас: {current:.2f} км'
+    if note:
+        ask = f'⚠️ {esc(note)}\n\n{ask}'
+    from handlers.ui import button
+    from telegram import InlineKeyboardMarkup
+    await show(
+        update, context, exercise_card(context, exercise, ask),
+        InlineKeyboardMarkup([[button('⏭ Пропустить', 'distskip')]]),
+    )
+    return SET_DISTANCE
+
+
 async def open_feeling_prompt(update, context, exercise: Exercise, note: str | None = None) -> int:
     reference = context.user_data.get('suggestion') or {}
     values = draft(context)
     mode = mode_of(exercise)
-    cardio = mode == MODE_CARDIO
+    cardio = is_cardio_mode(mode)
     # Only the fields of this exercise type: stale values of another type must not leak in.
-    if cardio:
+    if mode == MODE_BIKE:
+        chosen = {
+            'time': values.get('time', reference.get('time')),
+            'level': values.get('level', reference.get('level')),
+            'rpm_min': values.get('rpm_min', reference.get('rpm_min')),
+            'rpm_max': values.get('rpm_max', reference.get('rpm_max')),
+        }
+    elif cardio:
         chosen = {
             'time': values.get('time', reference.get('time')),
             'speed': values.get('speed', reference.get('speed')),
@@ -287,7 +358,7 @@ async def open_feeling_prompt(update, context, exercise: Exercise, note: str | N
             'weight': values.get('weight', reference.get('weight')),
             'repetitions': values.get('reps', reference.get('repetitions')),
         }
-    chosen['units'] = reference.get('units') or ('kph' if cardio else 'kg')
+    chosen['units'] = reference.get('units') or ('kph' if mode == MODE_CARDIO else 'kg')
     default_feeling = reference.get('feeling') or 3
     values['feeling_default'] = default_feeling
     question = 'Сколько сил осталось?' if cardio else 'Как прошло?'

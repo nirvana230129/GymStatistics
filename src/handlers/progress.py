@@ -14,7 +14,15 @@ from database.models import Exercise
 from handlers.common import HTML, MENU, PROGRESS, get_db, safe_answer, show
 from handlers.prompts import show_main_menu
 from handlers.ui import HOME, build_exercise_picker, button
-from stats import MODE_ASSISTED, MODE_CARDIO, body_lookup, exercise_mode, format_progress, summarize_days
+from stats import (
+    MODE_ASSISTED,
+    MODE_BIKE,
+    MODE_CARDIO,
+    body_lookup,
+    exercise_mode,
+    format_progress,
+    summarize_days,
+)
 
 LAST_N = 10
 VIEW_MAIN = 'main'
@@ -44,7 +52,8 @@ async def show_progress_picker(
 def _controls(exercise: Exercise, view: str, limit: str, sessions: int) -> InlineKeyboardMarkup | None:
     """Buttons under the chart: how many sessions to show and (cardio) which chart."""
     rows = []
-    cardio = exercise_mode(exercise.type, exercise.weight_type) == MODE_CARDIO
+    mode = exercise_mode(exercise.type, exercise.weight_type, exercise.cardio_kind)
+    cardio = mode in (MODE_CARDIO, MODE_BIKE)
     if sessions > LAST_N and view == VIEW_MAIN:
         rows.append([
             button(f"{'• ' if limit == str(LAST_N) else ''}Последние {LAST_N}", f'pgr:{exercise.id}:{view}:{LAST_N}'),
@@ -62,11 +71,15 @@ async def render_progress(
     db, exercise: Exercise, *, view: str = VIEW_MAIN, limit: str | None = None
 ) -> tuple[bytes | None, str, InlineKeyboardMarkup | None]:
     """PNG (``None`` when there is too little data), HTML caption and chart controls."""
-    mode = exercise_mode(exercise.type, exercise.weight_type)
+    mode = exercise_mode(exercise.type, exercise.weight_type, exercise.cardio_kind)
     body_of = body_lookup(db.body_weights()) if mode == MODE_ASSISTED else None
-    stats = summarize_days(db.exercise_history(exercise.id), mode=mode, body_of=body_of)
+    distance_of = db.exercise_distances(exercise.id).get if mode == MODE_BIKE else None
+    stats = summarize_days(
+        db.exercise_history(exercise.id), mode=mode, body_of=body_of, distance_of=distance_of
+    )
     caption = format_progress(exercise.label, stats, mode=mode)
-    cardio = mode == MODE_CARDIO
+    cardio = mode in (MODE_CARDIO, MODE_BIKE)
+    bike = mode == MODE_BIKE
 
     if limit is None:
         limit = str(LAST_N) if len(stats) > LAST_N else 'all'
@@ -75,11 +88,13 @@ async def render_progress(
 
     if view == VIEW_PROFILE and cardio and stats:
         previous = stats[-2] if len(stats) > 1 else None
-        png = await asyncio.to_thread(render_cardio_profile, exercise.label, stats[-1], previous)
+        png = await asyncio.to_thread(
+            render_cardio_profile, exercise.label, stats[-1], previous, bike=bike
+        )
     elif len(stats) >= 2:
         shown = stats[-LAST_N:] if limit == str(LAST_N) else stats
         if cardio:
-            png = await asyncio.to_thread(render_cardio_chart, exercise.label, shown)
+            png = await asyncio.to_thread(render_cardio_chart, exercise.label, shown, bike=bike)
         else:
             png = await asyncio.to_thread(render_strength_chart, exercise.label, shown, mode=mode)
     else:

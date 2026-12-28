@@ -8,14 +8,16 @@ from telegram import InlineKeyboardMarkup, Update
 from telegram.ext import ContextTypes
 
 from bot_choices import STEP_CHOICES, fmt_num, humanize_error, parse_number
-from catalog import canonical_group, group_options
+from catalog import CARDIO_GROUP, canonical_group, group_options
 from database.tables.exercises import (
     ASSISTED,
+    BIKE,
     BODYWEIGHT,
     CARDIO,
     DEFAULT_WEIGHT_STEP,
     NORMAL,
     STRENGTH,
+    TREADMILL,
 )
 from handlers.common import (
     ACCEPT_DEFAULT,
@@ -151,15 +153,36 @@ async def new_alias_skip(update: Update, context: ContextTypes.DEFAULT_TYPE) -> 
     return await _ask_group(update, context)
 
 
-async def _ask_type(update, context) -> int:
+async def _ask_weight_type(update, context) -> int:
     await show(
-        update, context, '<b>Тип</b>',
+        update, context, WEIGHT_TYPE_HELP,
         InlineKeyboardMarkup([
-            [button('🏋️ Силовое', 'type:strength'), button('🏃 Кардио', 'type:cardio')],
+            [button('Обычный', f'wtype:{NORMAL}')],
+            [button('Гравитрон (помощь)', f'wtype:{ASSISTED}')],
+            [button('Свой вес', f'wtype:{BODYWEIGHT}')],
             [button(CANCEL, 'newcancel')],
         ]),
     )
-    return NEW_TYPE
+    return NEW_WEIGHT_TYPE
+
+
+async def _after_group(update, context) -> int:
+    """Cardio is the group itself. Everything else is a strength machine."""
+    payload = _payload(context)
+    if payload.get('group') == CARDIO_GROUP:
+        payload['type'] = CARDIO
+        await show(
+            update, context,
+            '<b>Кардио</b>\nКак записывать этап?',
+            InlineKeyboardMarkup([
+                [button('🏃 Скорость (дорожка)', f'type:{TREADMILL}')],
+                [button('🚴 Сопротивление и обороты', f'type:{BIKE}')],
+                [button(CANCEL, 'newcancel')],
+            ]),
+        )
+        return NEW_TYPE
+    payload['type'] = STRENGTH
+    return await _ask_weight_type(update, context)
 
 
 async def new_group_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
@@ -171,32 +194,27 @@ async def new_group_callback(update: Update, context: ContextTypes.DEFAULT_TYPE)
     if raw != '-' and raw.isdigit() and int(raw) < len(options):
         group = options[int(raw)]
     _payload(context)['group'] = group
-    return await _ask_type(update, context)
+    return await _after_group(update, context)
 
 
 async def new_group_text(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     text = update.message.text.strip()
     _payload(context)['group'] = None if text in ('-', '') else canonical_group(text)
-    return await _ask_type(update, context)
+    return await _after_group(update, context)
 
 
 async def new_type(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
+    """Cardio kind. Old keyboards may still send ``type:cardio`` / ``type:strength``."""
     query = update.callback_query
     await safe_answer(query)
-    exercise_type = query.data.split(':', 1)[1]
-    _payload(context)['type'] = exercise_type
-    if exercise_type == CARDIO:
+    choice = query.data.split(':', 1)[1]
+    payload = _payload(context)
+    if choice in (TREADMILL, BIKE, CARDIO):
+        payload['type'] = CARDIO
+        payload['cardio_kind'] = BIKE if choice == BIKE else TREADMILL
         return await _create(update, context)
-    await show(
-        update, context, WEIGHT_TYPE_HELP,
-        InlineKeyboardMarkup([
-            [button('Обычный', f'wtype:{NORMAL}')],
-            [button('Гравитрон (помощь)', f'wtype:{ASSISTED}')],
-            [button('Свой вес', f'wtype:{BODYWEIGHT}')],
-            [button(CANCEL, 'newcancel')],
-        ]),
-    )
-    return NEW_WEIGHT_TYPE
+    payload['type'] = STRENGTH
+    return await _ask_weight_type(update, context)
 
 
 def step_markup(cancel_data: str = 'newcancel', prefix: str = 'step') -> InlineKeyboardMarkup:
@@ -256,6 +274,8 @@ async def _create(update, context) -> int:
     if payload['type'] == STRENGTH:
         kwargs['weight_type'] = payload.get('weight_type') or NORMAL
         kwargs['weight_step'] = payload.get('weight_step')
+    else:
+        kwargs['cardio_kind'] = payload.get('cardio_kind') or TREADMILL
     try:
         db.add_exercise(**kwargs)
     except Exception as exc:

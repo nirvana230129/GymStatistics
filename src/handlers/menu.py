@@ -32,14 +32,14 @@ from stats import format_session_summary, summarize_session
 
 async def cmd_start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     clear_transient(context)
-    await show_main_menu(update, context)
+    await show_main_menu(update, context, replace=True)
     return MENU
 
 
 async def cmd_cancel(update: Update, context: ContextTypes.DEFAULT_TYPE) -> int:
     """Drop whatever is half-entered and go back to the menu."""
     clear_transient(context)
-    await show_main_menu(update, context, note='Отменено.')
+    await show_main_menu(update, context, note='Отменено.', replace=True)
     return MENU
 
 

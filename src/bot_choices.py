@@ -142,7 +142,8 @@ def reference_metrics(
     for source in sources:
         if not source:
             continue
-        for key in ('weight', 'repetitions', 'time', 'speed', 'units', 'feeling'):
+        for key in ('weight', 'repetitions', 'time', 'speed', 'units', 'feeling',
+                    'level', 'rpm_min', 'rpm_max'):
             if source.get(key) is not None:
                 base[key] = source[key]
     if weight_override is not None:
@@ -184,6 +185,29 @@ def validate_time(seconds: float) -> str | None:
         return 'Время должно быть больше нуля.'
     if seconds > MAX_TIME:
         return 'Время не больше 4 часов.'
+    return None
+
+
+def parse_rpm(text: str) -> tuple[int, int] | None:
+    """``62`` or ``60-65`` / ``60–65``. Returns (min, max) or None."""
+    cleaned = str(text).strip().replace('–', '-').replace('—', '-').replace(' ', '')
+    if not cleaned:
+        return None
+    parts = cleaned.split('-')
+    if len(parts) not in (1, 2) or not all(part.isdigit() for part in parts):
+        return None
+    low = int(parts[0])
+    high = int(parts[-1])
+    if low <= 0 or high <= 0 or high < low or high > 200:
+        return None
+    return low, high
+
+
+def validate_level(level: float) -> str | None:
+    if level <= 0:
+        return 'Сопротивление должно быть больше нуля.'
+    if level > 40:
+        return 'Сопротивление не больше 40.'
     return None
 
 

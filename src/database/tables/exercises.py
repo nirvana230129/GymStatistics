@@ -11,8 +11,10 @@ WEIGHT_TYPES = (NORMAL, ASSISTED, BODYWEIGHT)
 DEFAULT_WEIGHT_STEP = 2.5
 COLUMNS = (
     'id, name, alias, target_muscle_group, type, weight_type, '
-    'machine_settings, weight_step, archived'
+    'machine_settings, weight_step, archived, bar_weight, cardio_kind'
 )
+BIKE = 'bike'
+TREADMILL = 'treadmill'
 _UNSET = object()
 
 
@@ -40,6 +42,8 @@ class ExercisesTable(Table):
                 machine_settings TEXT,
                 weight_step REAL CHECK(weight_step IS NULL OR weight_step > 0),
                 archived INTEGER NOT NULL DEFAULT 0,
+                bar_weight REAL CHECK(bar_weight IS NULL OR bar_weight > 0),
+                cardio_kind TEXT CHECK(cardio_kind IN ('treadmill', 'bike') OR cardio_kind IS NULL),
                 CHECK(
                     (type = 'strength' AND weight_type IN ('normal', 'assisted', 'bodyweight'))
                     OR
@@ -61,13 +65,18 @@ class ExercisesTable(Table):
         machine_settings: str = None,
         weight_step: float = None,
         exercise_id: int = None,
+        cardio_kind: str = None,
     ) -> int:
         if exercise_type not in (STRENGTH, CARDIO):
             raise ValueError("Exercise type must be 'strength' or 'cardio'")
         if exercise_type == CARDIO:
             weight_type = None
             weight_step = None
+            cardio_kind = cardio_kind or TREADMILL
+            if cardio_kind not in (TREADMILL, BIKE):
+                raise ValueError("Cardio kind must be 'treadmill' or 'bike'")
         else:
+            cardio_kind = None
             if weight_type not in WEIGHT_TYPES:
                 raise ValueError(
                     "Weight type must be 'normal', 'assisted' or 'bodyweight' for strength exercises"
@@ -87,7 +96,8 @@ class ExercisesTable(Table):
             machine_settings = None
 
         columns = (
-            'name, alias, target_muscle_group, type, weight_type, machine_settings, weight_step'
+            'name, alias, target_muscle_group, type, weight_type, machine_settings, weight_step, '
+            'cardio_kind'
         )
         values = (
             exercise_name,
@@ -97,16 +107,17 @@ class ExercisesTable(Table):
             weight_type,
             machine_settings,
             weight_step,
+            cardio_kind,
         )
 
         if exercise_id is None:
             self._cursor.execute(
-                f"INSERT INTO Exercises ({columns}) VALUES (?, ?, ?, ?, ?, ?, ?);",
+                f"INSERT INTO Exercises ({columns}) VALUES (?, ?, ?, ?, ?, ?, ?, ?);",
                 values,
             )
         else:
             self._cursor.execute(
-                f"INSERT INTO Exercises (id, {columns}) VALUES (?, ?, ?, ?, ?, ?, ?, ?);",
+                f"INSERT INTO Exercises (id, {columns}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);",
                 (exercise_id, *values),
             )
         return self._cursor.lastrowid

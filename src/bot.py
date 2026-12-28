@@ -61,8 +61,10 @@ from handlers.common import (
     NEW_TYPE,
     NEW_WEIGHT_TYPE,
     PROGRESS,
+    SET_DISTANCE,
     SET_FEELING,
     SET_REPS,
+    SET_RPM,
     SET_WEIGHT,
     SETTING_NAME,
     SETTING_VALUE,
@@ -119,6 +121,14 @@ def build_conversation() -> ConversationHandler:
                     session.on_reps_choice, pattern=r'^(r|s):|^back_weight$|^back_after$'
                 ),
                 MessageHandler(TEXT, session.receive_reps),
+            ],
+            SET_RPM: [
+                CallbackQueryHandler(session.on_rpm_choice, pattern=r'^rpm:|^back_reps$'),
+                MessageHandler(TEXT, session.receive_rpm),
+            ],
+            SET_DISTANCE: [
+                CallbackQueryHandler(session.distance_callback, pattern=r'^distskip$'),
+                MessageHandler(TEXT, session.receive_distance),
             ],
             SET_FEELING: [
                 CallbackQueryHandler(

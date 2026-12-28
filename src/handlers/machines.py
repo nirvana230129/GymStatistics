@@ -69,10 +69,16 @@ def _card_text(db, exercise) -> str:
         lines.append('🗄 В архиве')
     lines.append(f'Группа: {esc(exercise.target_muscle_group or "—")}')
     if exercise.type == CARDIO:
-        lines.append('Тип: кардио')
+        kind = 'велотренажёр' if exercise.cardio_kind == 'bike' else 'дорожка'
+        lines.append(f'Тип: кардио · {kind}')
     else:
         kind = WEIGHT_TYPE_NAMES.get(exercise.weight_type, exercise.weight_type)
-        step = '' if exercise.weight_type == BODYWEIGHT else f' · шаг {fmt_num(exercise.weight_step or 2.5)} кг'
+        if exercise.bar_weight:
+            step = f' · гриф {fmt_num(exercise.bar_weight)} кг · шаг блина {fmt_num(exercise.weight_step or 1.25)} кг'
+        elif exercise.weight_type == BODYWEIGHT:
+            step = ''
+        else:
+            step = f' · шаг {fmt_num(exercise.weight_step or 2.5)} кг'
         lines.append(f'Тип: силовое · {kind}{step}')
     settings = format_settings(exercise.machine_settings)
     if settings:
